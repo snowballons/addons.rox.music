@@ -1,0 +1,12 @@
+{
+  "$schema": "../schema/entry.schema.json",
+  "id": "aero",
+  "kind": "workspace",
+  "name": "Aero",
+  "summary": "A sky-blue morning of glass panels, gel buttons and drifting bubbles, with night for dark mode.",
+  "tags": ["light", "dark", "canvas", "glass"],
+  "source": "github:zealsprince/roxx-aero",
+  "versions": [
+    { "tag": "v1.0.0", "asset": "Aero.roxw" }
+  ]
+}

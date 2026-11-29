@@ -1,0 +1,8 @@
+{
+  "id": "asker",
+  "kind": "renderer",
+  "name": "Asker",
+  "summary": "A test renderer that asks for the network and the Music folder.",
+  "source": "github:rox-fixtures/asker",
+  "versions": [{ "tag": "v1.0.0", "asset": "asker.roxp" }]
+}

@@ -1,0 +1,54 @@
+# Runs on every pull request, a fork's included. It has a read-only token
+# and no secrets, and it runs the pull request's own code, so it writes
+# nothing anywhere and nothing it says is trusted: the review and the list
+# of what it fetched go up as an artifact, and review.yml fetches the same
+# files itself before it pins them.
+name: Check
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch what's published
+        run: |
+          if git fetch --depth=1 origin published; then
+            git worktree add published FETCH_HEAD
+          else
+            mkdir published
+          fi
+
+      # The libraries rox's Linux build links against. The check opens no
+      # window, but the loader still wants them.
+      - name: Get rox
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libasound2t64 libxcb1 libxkbcommon0 libxkbcommon-x11-0
+          echo "ROX=$(python3 -m catalog rox)" >> "$GITHUB_ENV"
+
+      - name: Check the entries
+        run: python3 -m catalog check --rox "$ROX" --review build/review/review.md --fetched build/review/fetched.json --recheck
+
+      - name: Unit tests
+        run: python3 -m unittest tests.test_catalog
+
+      - name: Keep the review
+        if: always()
+        run: |
+          mkdir -p build/review
+          echo "${{ github.event.pull_request.number }}" > build/review/pr
+          [ -f build/review/review.md ] || echo "The build stopped before it could write a review; its log says why." > build/review/review.md
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review
+          path: build/review/
+          retention-days: 14

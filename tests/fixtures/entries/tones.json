@@ -1,0 +1,10 @@
+{
+  "id": "tones",
+  "kind": "plugin",
+  "name": "Tones",
+  "summary": "Sine tones and chords made on the fly, to try a source plugin with.",
+  "tags": ["example"],
+  "source": "github:rox-fixtures/tones",
+  "allow_unconfined": true,
+  "versions": [{ "tag": "v1.0.0", "asset": "tones.roxp" }]
+}

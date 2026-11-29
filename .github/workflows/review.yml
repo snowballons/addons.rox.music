@@ -1,0 +1,94 @@
+# Pins and posts the review a Check run wrote. It runs the default branch's
+# code with a token that can push and comment, so nothing from the pull
+# request runs here: its entries are read out of git as data, and the
+# Check run's artifact is only text and a list to compare against.
+#
+# It fetches every new version itself, without running anything, and when
+# the hashes match what the check reviewed it records them as
+# pins/<pr>.json on the reviews branch, which only this workflow writes. A
+# publish takes those files and no others.
+name: Review
+
+on:
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: reviews
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      HEAD: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: review
+          path: build/untrusted
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # Only the pull request whose head the check ran on.
+      - name: Find the pull request
+        run: |
+          pr=$(tr -cd '0-9' < build/untrusted/pr)
+          [ -n "$pr" ] || { echo "The artifact names no pull request."; exit 1; }
+          head=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha)
+          if [ "$head" != "$HEAD" ]; then
+            echo "Pull request $pr's head isn't the commit the check ran on."
+            exit 1
+          fi
+          echo "PR=$pr" >> "$GITHUB_ENV"
+          gh api "repos/$REPO/pulls/$pr/files" --paginate --jq '.[].filename' > build/changed.txt
+
+      - name: Read its entries and what's published
+        run: |
+          git fetch -q --depth=1 origin "$HEAD"
+          python3 -m catalog export --rev "$HEAD" --entries build/pr-entries
+          if git fetch -q --depth=1 origin published; then
+            git worktree add -q published FETCH_HEAD
+          else
+            mkdir published
+          fi
+          if git fetch -q --depth=1 origin reviews; then
+            git worktree add -q reviews FETCH_HEAD
+            git -C reviews switch -q -c reviews
+          else
+            git worktree add -q --orphan -b reviews reviews
+          fi
+
+      - name: Pin what it fetches
+        run: |
+          python3 -m catalog pin --entries build/pr-entries --published published \
+            --claimed build/untrusted/fetched.json --pr "$PR" --head "$HEAD" \
+            --pins reviews/pins --header build/header.md --changed build/changed.txt
+
+      - name: Record the pin
+        run: |
+          cd reviews
+          git add -A .
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Pin pull request $PR at ${HEAD::12}"
+            git push -q origin reviews
+          fi
+
+      - name: Post the review
+        run: |
+          { cat build/header.md; printf '\n---\n\n'; cat build/untrusted/review.md; } > build/comment.md
+          gh pr comment "$PR" --repo "$REPO" --body-file build/comment.md --edit-last \
+            || gh pr comment "$PR" --repo "$REPO" --body-file build/comment.md

@@ -1,0 +1,7 @@
+# What a build writes: the site, the local published folder, fetched
+# assets and scratch.
+/_site/
+/published/
+/build/
+__pycache__/
+*.pyc

@@ -1,0 +1,8 @@
+{
+  "id": "bars",
+  "kind": "renderer",
+  "name": "Bars",
+  "summary": "A bar for each signal over the music's spectrum.",
+  "source": "github:rox-fixtures/bars",
+  "versions": [{ "tag": "v1.0.0", "asset": "bars.roxp" }]
+}

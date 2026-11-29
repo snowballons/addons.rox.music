@@ -1,0 +1,8 @@
+{
+  "id": "plain",
+  "kind": "workspace",
+  "name": "Plain",
+  "summary": "A plain canvas with one line naming what plays.",
+  "source": "github:rox-fixtures/plain",
+  "versions": [{ "tag": "v1.0.0", "asset": "plain.roxw" }]
+}

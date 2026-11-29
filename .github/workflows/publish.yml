@@ -1,0 +1,171 @@
+# On a merge to main: publish the new versions, then deploy the site.
+#
+# A new version is published only as the file its review pinned: the pull
+# requests merged in this commit name the pins, and each pin counts only
+# for the head that was merged. A version whose asset changed since, or
+# that no review pinned, is held back, the rest publish, and the run fails
+# with a comment on the pull request saying what was held.
+#
+# The check job fetches the authors' files and runs rox on them, so it holds
+# no write access. It hands its published folder on as an artifact. The
+# store job, which can push, runs no package and no rox: it takes only
+# pinned additions from that folder onto the published branch, builds the
+# site from the branch and the entries, and hands it to Pages.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch what's published and what's pinned
+        run: |
+          for branch in published reviews; do
+            if git fetch -q --depth=1 origin "$branch"; then
+              git worktree add -q "$branch" FETCH_HEAD
+            else
+              mkdir "$branch"
+            fi
+          done
+          gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "main") | {number, head: .head.sha}]' > merged.json
+
+      - name: Get rox
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libasound2t64 libxcb1 libxkbcommon0 libxkbcommon-x11-0
+          echo "ROX=$(python3 -m catalog rox)" >> "$GITHUB_ENV"
+
+      - name: Publish into the checkout
+        run: |
+          python3 -m catalog publish --rox "$ROX" --published published \
+            --pins reviews/pins --merged merged.json --held held/held.md
+
+      - name: Read the result back through rox
+        run: |
+          python3 -m catalog site --published published --out _site
+          "$ROX" --check-catalog _site
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: published
+          path: |
+            published/
+            !published/.git
+          include-hidden-files: false
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: held
+          path: held/
+          retention-days: 30
+
+  store:
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+
+      # The pins and the merged list again, read here and not taken from
+      # the job that ran rox.
+      - name: Check out the published branch and the pins
+        run: |
+          if git fetch -q --depth=1 origin published; then
+            git worktree add -q published FETCH_HEAD
+            git -C published switch -q -c published
+          else
+            git worktree add -q --orphan -b published published
+          fi
+          if git fetch -q --depth=1 origin reviews; then
+            git worktree add -q reviews FETCH_HEAD
+          else
+            mkdir reviews
+          fi
+          gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "main") | {number, head: .head.sha}]' > merged.json
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: published
+          path: proposed
+
+      - name: Take the pinned additions
+        run: python3 -m catalog adopt --published published --proposed proposed --pins reviews/pins --merged merged.json
+
+      - name: Commit them
+        run: |
+          cd published
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing new to publish."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Publish from ${GITHUB_SHA::12}"
+          git push -q origin published
+
+      - name: Build the site
+        run: python3 -m catalog site --published published --out _site --repository "$GITHUB_SERVER_URL/$REPO"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: store
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  # After the deploy, so what passed is live before the run goes red.
+  held:
+    needs: [check, deploy]
+    if: ${{ !cancelled() && needs.check.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: held
+          path: held
+
+      - name: Say what was held
+        run: |
+          [ -s held/held.md ] || exit 0
+          cat held/held.md >> "$GITHUB_STEP_SUMMARY"
+          gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" --jq '.[] | select(.merged_at != null) | .number' |
+            while read -r pr; do
+              gh pr comment "$pr" --repo "$REPO" --body-file held/held.md
+            done
+          exit 1
