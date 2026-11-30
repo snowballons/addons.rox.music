@@ -31,7 +31,10 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq libasound2t64 libxcb1 libxkbcommon0 libxkbcommon-x11-0
-          echo "ROX=$(python3 -m catalog rox)" >> "$GITHUB_ENV"
+          # On its own line: a refusal inside `echo "$(...)"` would be lost and
+          # the step would pass with nothing to run.
+          rox=$(python3 -m catalog rox)
+          echo "ROX=$rox" >> "$GITHUB_ENV"
 
       - name: Check the entries
         run: python3 -m catalog check --rox "$ROX" --review build/review/review.md --fetched build/review/fetched.json --recheck
