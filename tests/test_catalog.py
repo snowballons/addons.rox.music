@@ -1,13 +1,3 @@
-"""The build against small packages made with rox itself.
-
-    ROX=<path to a rox with --check> python3 -m unittest tests.test_catalog
-
-Tests that need rox are skipped without ROX. Each test builds a catalogue
-of its own in a temporary folder from tests/fixtures/, publishes into it
-and reads back what the build wrote. The fetch tests run a server on
-127.0.0.1 for the length of the test.
-"""
-
 import contextlib
 import http.server
 import io
@@ -41,9 +31,6 @@ needs_rox = unittest.skipUnless(ROX, "set ROX to a rox binary with --check")
 
 
 class Catalogue:
-    """A catalogue repository of its own: catalog.json, the schema, the
-    entries a test names, and a published folder."""
-
     def __init__(self, test):
         self.dir = Path(tempfile.mkdtemp(prefix="rox-catalog-test-"))
         test.addCleanup(shutil.rmtree, self.dir, True)
@@ -85,8 +72,6 @@ class Catalogue:
         return code, err.getvalue()
 
     def pin(self, pr, head, claimed):
-        """The review workflow's pin for pull request `pr`, against what a
-        check claimed it fetched."""
         (self.dir / "claimed.json").write_text(json.dumps(claimed))
         code, err = self.run(
             "pin", "--entries", str(self.dir / "entries"), "--claimed", str(self.dir / "claimed.json"),
@@ -124,7 +109,6 @@ class Catalogue:
         return self.assets / "github" / "rox-fixtures" / source_repo / tag / name
 
     def fetched(self, package_id, tag, name, source_repo=None):
-        """What an honest check would claim it fetched."""
         path = self.asset(source_repo or package_id, tag, name)
         return {
             "id": package_id, "source": f"github:rox-fixtures/{source_repo or package_id}", "tag": tag,
@@ -132,9 +116,6 @@ class Catalogue:
         }
 
     def package(self, package_id, manifest, files, tag="v1.0.0", kind="renderer", manifest_name=None):
-        """A package of the test's own in the assets folder, packed as rox
-        packs one under its kind's names, and its entry. `manifest_name`
-        puts the manifest under another name."""
         names = kinds.of(kind)
         path = self.asset(package_id, tag, f"{package_id}.{names.ext}")
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -172,8 +153,6 @@ def macho(cpu):
 
 
 def outside_code(text):
-    """`text` with every fenced block and inline code span taken out: what
-    GitHub would render as Markdown."""
     text = re.sub(r"(?ms)^(`{3,})[^\n]*\n.*?^\1\s*$", "", text)
     return re.sub(r"(`+)(?!`).*?(?<!`)\1(?!`)", "", text)
 
@@ -274,8 +253,6 @@ class Schema(unittest.TestCase):
 
 
 class Tiers(unittest.TestCase):
-    """A package's tier is what rox's report says, whatever its kind."""
-
     def test_a_plugin_the_report_sandboxes_is_treated_as_sandboxed(self):
         plugin = {"format": "roxp", "kind": "plugin", "sandbox": "sandboxed network", "sandboxed": True}
         self.assertFalse(runs_unconfined(plugin))
@@ -302,11 +279,7 @@ class Markdown(unittest.TestCase):
 
 
 class RoxPin(unittest.TestCase):
-    """The rox the build runs has to read .roxr files, or nothing runs."""
-
     def old_rox(self, catalogue):
-        """A stand-in for a rox from before .roxr, refusing the file by its
-        extension as one would."""
         path = catalogue.dir / "old-rox"
         path.write_text(
             "#!/bin/sh\n"
@@ -341,8 +314,6 @@ class RoxPin(unittest.TestCase):
 
 
 class KindFromReport(unittest.TestCase):
-    """rox's report has the last word on what a package is."""
-
     def test_a_package_rox_reads_as_another_kind_is_refused(self):
         catalogue = Catalogue(self)
         catalogue.entry("fixture-bars")
@@ -386,9 +357,6 @@ class Native(unittest.TestCase):
 
 
 class Server:
-    """A local server whose paths answer as `routes` says, recording each
-    path asked for."""
-
     def __init__(self, test, routes):
         asked = self.asked = []
 
@@ -496,14 +464,11 @@ class Fetch(unittest.TestCase):
             with self.assertRaisesRegex(Refused, why):
                 check_hop(url, hosts)
 
-        # Plain http to loopback only when a test asks for it.
         with self.assertRaisesRegex(Refused, "isn't https"):
             check_hop(self.server.base + "/ok", {self.server.host})
 
 
 class Pins(unittest.TestCase):
-    """The review workflow's side: nothing here runs rox."""
-
     def test_an_honest_check_is_pinned_with_its_head(self):
         catalogue = Catalogue(self)
         catalogue.entry("fixture-bars")
@@ -616,7 +581,6 @@ class Build(unittest.TestCase):
         self.assertEqual(tones["source"], "github:rox-fixtures/tones")
         self.assertEqual(tones["source_url"], "https://github.com/rox-fixtures/tones")
 
-        # rox's own parser and caps over everything the build wrote.
         run = subprocess.run([ROX, "--check-catalog", str(catalogue.dir / "_site")], capture_output=True, text=True)
         report = json.loads(run.stdout)
         self.assertTrue(report["ok"], report)
@@ -641,13 +605,11 @@ class Build(unittest.TestCase):
         self.assertEqual(packages["asker"]["asks"], {"network": True, "read": ["music"]})
         self.assertEqual(packages["prog"]["programs"], ["rox-no-such-program"])
 
-        # Outside the sandbox nothing is an ask, and a look runs nothing.
         self.assertEqual(packages["loose"]["sandbox"], "unconfined")
         self.assertNotIn("asks", packages["loose"])
         for field in ("sandbox", "asks", "programs"):
             self.assertNotIn(field, packages["plain"])
 
-        # The page lists the sandboxed by kind and the rest apart, after them.
         page = (catalogue.dir / "_site" / "index.html").read_text()
         apart = page.index('<section id="unconfined">')
         self.assertLess(page.index('<section id="object">'), apart)
@@ -659,7 +621,6 @@ class Build(unittest.TestCase):
         report = json.loads(run.stdout)
         self.assertTrue(report["ok"], report)
 
-        # rox's check holds these fields to what its client reads.
         path = site / "v1" / "index.json"
         index = json.loads(path.read_text())
         for package in index["packages"]:
@@ -702,7 +663,6 @@ class Build(unittest.TestCase):
         self.assertIn("- New: Network", review)
         self.assertIn("for someone updating", review)
 
-        # A check writes nothing; a publish puts the new version on top.
         self.assertEqual(len(catalogue.lock["packages"]["bars"]["versions"]), 1)
         self.assertEqual(catalogue.run("publish")[0], 0)
         self.assertEqual([v["version"] for v in catalogue.lock["packages"]["bars"]["versions"]], ["1.1.0", "1.0.0"])
@@ -713,7 +673,6 @@ class Build(unittest.TestCase):
         catalogue.run("publish")
         published = catalogue.lock["packages"]["bars"]["versions"][0]
 
-        # The author swaps the asset under the tag that was published.
         shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxr"), catalogue.asset("bars", "v1.0.0", "bars.roxr"))
 
         code, err = catalogue.run("check", "--recheck")
@@ -740,7 +699,6 @@ class Build(unittest.TestCase):
         catalogue.entry("fixture-bars")
         catalogue.run("publish")
 
-        # Taking it out needs a tombstone.
         catalogue.drop_entry("bars")
         code, err = catalogue.run("check")
         self.assertEqual(code, 1)
@@ -751,7 +709,6 @@ class Build(unittest.TestCase):
         self.assertEqual(catalogue.run("site")[0], 0)
         self.assertEqual(catalogue.index()["packages"], [])
 
-        # And a new package can't take the id again.
         catalogue.entry("fixture-bars", source="github:rox-fixtures/asker")
         code, err = catalogue.run("check")
         self.assertEqual(code, 1)
@@ -768,7 +725,6 @@ class Build(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("set moved_from", err)
 
-        # Meant, but carrying a new version with it.
         data["moved_from"] = "github:rox-fixtures/bars"
         data["versions"].insert(0, {"tag": "v1.1.0", "asset": "bars.roxr"})
         catalogue.write_entry(data)
@@ -881,7 +837,6 @@ class Build(unittest.TestCase):
         for marker in ("evil.example", "@someone", "<b>", "<img", "# Heading", "#1"):
             self.assertNotIn(marker, rendered)
 
-        # And on the page, every word of it is escaped.
         self.assertEqual(catalogue.run("publish")[0], 0)
         self.assertEqual(catalogue.run("site")[0], 0)
         page = (catalogue.dir / "_site" / "index.html").read_text()
@@ -959,7 +914,6 @@ class Build(unittest.TestCase):
         self.assertEqual(len(lock["packages"]["bars"]["versions"]), 2)
         self.assertTrue(all((current / "files" / v["file"]).is_file() for v in lock["packages"]["bars"]["versions"]))
 
-        # A proposal that rewrites a published version is refused whole.
         lock["packages"]["bars"]["versions"][1]["sha256"] = "0" * 64
         (proposed / "lock.json").write_text(json.dumps(lock))
         with self.assertRaises(Refused):
@@ -1029,8 +983,6 @@ class Build(unittest.TestCase):
 
 @needs_rox
 class PinnedPublish(unittest.TestCase):
-    """The publish side of the swap window: only the reviewed file ships."""
-
     def setUp(self):
         self.catalogue = Catalogue(self)
         self.data = self.catalogue.entry("fixture-bars")
@@ -1056,7 +1008,6 @@ class PinnedPublish(unittest.TestCase):
         self.assertEqual(sorted(catalogue.lock["packages"]), ["plain"])
         self.assertIn("the release asset changed after review: pull request #5 reviewed sha256 " + reviewed, catalogue.held)
 
-        # Not listed until a new review.
         self.assertEqual(catalogue.run("site")[0], 0)
         self.assertEqual([p["id"] for p in catalogue.index()["packages"]], ["plain"])
 

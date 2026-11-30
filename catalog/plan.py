@@ -1,15 +1,3 @@
-"""What a build would change: the entries held against what's published,
-every new version fetched and put through rox's checks and the policy.
-
-Nothing here writes to the published folder. `publish` takes the plan and
-does that; a pull request's check stops at the plan and its review.
-
-With `pins`, what the review recorded for each version (see pins.py), a
-version is published only when the file fetched now is the one reviewed.
-One that isn't is held: left out of this publish and named, with every
-newer version of the same entry, so the published order never has a gap.
-"""
-
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -54,15 +42,11 @@ class Plan:
     changes: list
     problems: list
     removed: list = field(default_factory=list)
-    # Every version fetched, as pins.py records it, whether or not it passed.
     fetched: list = field(default_factory=list)
-    # (entry id, tag, asset, why) for each version a publish left out.
     held: list = field(default_factory=list)
 
 
 def version_of(report, tag):
-    """The package's own version, or the tag without a leading v when the
-    package carries none."""
     found = (report.get("version") or "").strip()
     if found:
         return found
@@ -100,8 +84,6 @@ def make_plan(config, entries, removed, store, rox_path, scratch, assets=None, r
 
         changes.append(change)
 
-    # rox names a missing need from the index and offers it only when it's
-    # listed, so a need nobody lists leaves the look short of a piece.
     for change in changes:
         for added in change.new:
             for need in added.report.get("requires", []):
@@ -138,8 +120,6 @@ def plan_entry(context, entry, recheck):
         say(f"it was published as a {locked['kind']}, and a kind doesn't change")
         return None
 
-    # A source is the repository every version comes from. Moving it is its
-    # own change, made on purpose and shown to the reviewer first.
     moved = locked is not None and locked["source"] != entry.source
     given = entry.data.get("moved_from")
     if moved and given != locked["source"]:
@@ -152,7 +132,6 @@ def plan_entry(context, entry, recheck):
     if bool(entry.data.get("allow_unconfined")) != bool(locked and locked.get("allow_unconfined")):
         change.allow_set = True
 
-    # Published versions stay listed, in their order, under the new ones.
     tags = [version["tag"] for version in entry.versions]
     if len(set(tags)) != len(tags):
         say("a tag is listed twice")
@@ -207,8 +186,6 @@ def plan_entry(context, entry, recheck):
                 f"show; its release tag {lit(added.tag)} appears only here"
             )
 
-    # A published release whose asset moved since: the catalogue keeps
-    # serving the copy it reviewed, and the reviewer hears about it.
     if recheck and locked:
         for version in locked["versions"]:
             try:
@@ -230,8 +207,6 @@ def plan_entry(context, entry, recheck):
 
 
 def check_version(context, entry, version, previous_file, say):
-    """The version, checked, as a NewVersion. None when it's refused, which
-    `say` has recorded, and a reason as text when a publish holds it."""
     config = context.config
     tag, asset = version["tag"], version["asset"]
     policy = config.policy
@@ -247,7 +222,7 @@ def check_version(context, entry, version, previous_file, say):
         "bytes": path.stat().st_size, "sha256": digest,
     })
 
-    # The file has to be the one the review pinned, before rox reads it.
+    # Held to the review's pin before rox reads the file.
     if context.pins is not None:
         pin = context.pins.get(key_of(entry.id, entry.source, tag, asset))
         if pin is None:
@@ -296,8 +271,6 @@ def check_version(context, entry, version, previous_file, say):
     if len(report.get("previews", [])) > policy.get("max_previews", 6):
         refuse(f"it carries more than {policy['max_previews']} previews")
 
-    # rox drops an index entry whose requires holds anything but a plain id,
-    # so the package would vanish from the Catalog without a word.
     for need in report.get("requires", []):
         if not isinstance(need, str) or not SLUG.match(need):
             refuse("it requires something that isn't a plain id, and rox would drop it from the Catalog")
@@ -328,8 +301,6 @@ def check_version(context, entry, version, previous_file, say):
 
 
 def runs_unconfined(report):
-    """Whatever rox's report says a package's tier is. A workspace or an
-    object runs nothing of its own, so it has none."""
     return kinds.runs(report) and not report.get("sandboxed")
 
 

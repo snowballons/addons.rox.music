@@ -1,22 +1,3 @@
-"""What a review pins: the exact file each new version was reviewed as, so
-a publish ships that file and no other.
-
-A pull request's check runs the pull request's own code, a fork's
-included, so nothing it writes can be trusted to say what it fetched. The
-review workflow, which runs only the base repository's code, fetches every
-new version again, holds the hashes against the ones the check reported,
-and when they agree records them as `pins/<pr>.json` on the `reviews`
-branch, which only that workflow writes:
-
-    {"pr": 12, "head": "<the commit reviewed>",
-     "versions": [{"id", "source", "tag", "asset", "bytes", "sha256"}]}
-
-A new head on the pull request makes a new review and replaces the record.
-A publish reads the records of the pull requests merged in the commit it
-publishes, only those whose head is the one merged, and publishes a
-version only when the file it fetches has the pinned hash.
-"""
-
 import json
 import re
 from pathlib import Path
@@ -39,8 +20,8 @@ def key(version):
 
 
 def fetch_new(config, entries, removed, store, scratch, assets=None):
-    """Every version not yet published, fetched and hashed, nothing run.
-    Answers the versions and what couldn't be fetched."""
+    # The check ran the pull request's code, so what it says it fetched isn't trusted:
+    # fetch again here, running nothing.
     found, problems = [], []
     for package_id, entry in sorted(entries.items()):
         if package_id in removed:
@@ -69,8 +50,7 @@ def fetch_new(config, entries, removed, store, scratch, assets=None):
 
 
 def read_claimed(path):
-    """The check's list of what it fetched. It's the pull request's word,
-    so anything that isn't exactly that shape counts as nothing."""
+    # The pull request's word: anything that isn't exactly this shape counts as nothing.
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -89,8 +69,6 @@ def read_claimed(path):
 
 
 def compare(fetched, claimed):
-    """What doesn't match between this fetch and the check's, as lines. A
-    version the check reported that's published since is no concern."""
     theirs = {key(item): item["sha256"] for item in claimed}
     lines = []
     for item in fetched:
@@ -103,9 +81,6 @@ def compare(fetched, claimed):
 
 
 def record(pins_dir, pr, head, fetched, mismatches):
-    """Writes the pin for `pr`, replacing any earlier one, or removes it
-    when there's nothing to pin or the fetches disagree. Answers the
-    record written, or None."""
     path = Path(pins_dir) / f"{int(pr)}.json"
 
     if mismatches or not fetched:
@@ -120,9 +95,7 @@ def record(pins_dir, pr, head, fetched, mismatches):
 
 
 def select(pins_dir, merged):
-    """The pins a publish may use: those of the pull requests in `merged`,
-    each a {"number", "head"}, whose recorded head is the one merged. Two
-    pull requests pinning one version to different files pin neither."""
+    # A pin counts only for the head that was merged. Two pins of one version to different files pin neither.
     pins, clashes = {}, set()
 
     for pr in merged:
@@ -147,8 +120,7 @@ def select(pins_dir, merged):
 
 
 def header(written, mismatches, problems, outside):
-    """The words the review workflow puts above the check's review. Every
-    value in them is a slug, a schema-checked tag or asset, or a hash."""
+    # Raw values here are slugs, schema-checked tags and assets, or hashes. The rest goes through lit().
     blocks = []
 
     if written:
@@ -170,7 +142,7 @@ def header(written, mismatches, problems, outside):
 
     if outside:
         blocks.append(
-            "This pull request changes files outside `entries/` and `removed.json`, so the review below was "
+            "This pull request changes files outside `entries/`, `pending/` and `removed.json`, so the review below was "
             "written by the pull request's own code. The pin above wasn't."
         )
 

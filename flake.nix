@@ -1,5 +1,5 @@
 {
-  description = "rox catalogue - the static catalogue rox installs workspaces, renderers, plugins and objects from";
+  description = "The static catalogue rox installs workspaces, renderers, plugins and objects from";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -25,8 +25,6 @@
         (if system == "x86_64-darwin" then nixpkgs-x86_64-darwin else nixpkgs).legacyPackages.${system};
     in
     {
-      # The build is Python's standard library alone; rox comes from its
-      # own checkout, passed with --rox.
       devShells = nixpkgs.lib.genAttrs systems (
         system:
         let
@@ -36,8 +34,7 @@
           default = pkgs.mkShell {
             packages = [ pkgs.python3 ];
 
-            # mkShell pins this to 1980 for reproducible builds, and the
-            # build reads it as the publish date.
+            # mkShell sets this to 1980, and the build would stamp that as the publish date.
             shellHook = ''
               unset SOURCE_DATE_EPOCH
             '';

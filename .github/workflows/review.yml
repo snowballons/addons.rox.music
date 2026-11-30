@@ -1,12 +1,5 @@
-# Pins and posts the review a Check run wrote. It runs the default branch's
-# code with a token that can push and comment, so nothing from the pull
-# request runs here: its entries are read out of git as data, and the
-# Check run's artifact is only text and a list to compare against.
-#
-# It fetches every new version itself, without running anything, and when
-# the hashes match what the check reviewed it records them as
-# pins/<pr>.json on the reviews branch, which only this workflow writes. A
-# publish takes those files and no others.
+# Runs the default branch's code with a token that can push and comment, so nothing from the pull request runs here.
+# Its entries are read out of git as data, and the Check artifact is only text to compare against.
 name: Review
 
 on:
@@ -41,7 +34,7 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
 
-      # Only the pull request whose head the check ran on.
+      # The artifact's PR number is untrusted: hold it to the commit the check ran on.
       - name: Find the pull request
         run: |
           pr=$(tr -cd '0-9' < build/untrusted/pr)

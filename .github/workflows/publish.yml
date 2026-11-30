@@ -1,16 +1,5 @@
-# On a merge to main: publish the new versions, then deploy the site.
-#
-# A new version is published only as the file its review pinned: the pull
-# requests merged in this commit name the pins, and each pin counts only
-# for the head that was merged. A version whose asset changed since, or
-# that no review pinned, is held back, the rest publish, and the run fails
-# with a comment on the pull request saying what was held.
-#
-# The check job fetches the authors' files and runs rox on them, so it holds
-# no write access. It hands its published folder on as an artifact. The
-# store job, which can push, runs no package and no rox: it takes only
-# pinned additions from that folder onto the published branch, builds the
-# site from the branch and the entries, and hands it to Pages.
+# The check job runs rox on authors' files, so it has no write access.
+# The store job can push and runs no package and no rox: it takes only pinned additions from the check job.
 name: Publish
 
 on:
@@ -51,8 +40,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq libasound2t64 libxcb1 libxkbcommon0 libxkbcommon-x11-0
-          # On its own line: a refusal inside `echo "$(...)"` would be lost and
-          # the step would pass with nothing to run.
+          # Keep on its own line: inside `echo "$(...)"` a refusal would be swallowed.
           rox=$(python3 -m catalog rox)
           echo "ROX=$rox" >> "$GITHUB_ENV"
 
@@ -90,8 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The pins and the merged list again, read here and not taken from
-      # the job that ran rox.
+      # Read the pins and the merged list again here, never from the job that ran rox.
       - name: Check out the published branch and the pins
         run: |
           if git fetch -q --depth=1 origin published; then

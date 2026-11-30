@@ -1,36 +1,31 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "A catalogue entry",
-  "description": "What an author writes to list one package. Everything else about it is read from the package file itself.",
   "type": "object",
   "required": ["id", "kind", "name", "summary", "source", "versions"],
   "additionalProperties": false,
   "properties": {
     "$schema": {
-      "type": "string",
-      "description": "Lets an editor check the file as you type. The build ignores it."
+      "type": "string"
     },
     "id": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-      "description": "Lowercase letters, digits and hyphens, at most 64, starting with a letter or digit. The file is entries/<id>.json. For a renderer it is the id in its renderer.json, and for a plugin the id in its plugin.json. An id is never given to another package, even after removal."
+      "description": "Lowercase letters, digits and hyphens, at most 64, starting with a letter or digit."
     },
     "kind": {
       "type": "string",
-      "enum": ["workspace", "renderer", "plugin", "object"],
-      "description": "Which tab it lists under, and the file every version's asset has to be: a workspace is a .roxw, a renderer a .roxr, a plugin a .roxp and an object a .roxo."
+      "enum": ["workspace", "renderer", "plugin", "object"]
     },
     "name": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 64,
-      "description": "The name the listing shows."
+      "maxLength": 64
     },
     "summary": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 140,
-      "description": "One line of plain text for the listing. The longer description comes from the package."
+      "maxLength": 140
     },
     "tags": {
       "type": "array",
@@ -40,23 +35,23 @@
         "type": "string",
         "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
       },
-      "description": "Up to 8 lowercase words to filter by, like dark or minimal."
+      "description": "Up to 8 lowercase words, like dark or minimal."
     },
     "source": {
       "type": "string",
       "pattern": "^[a-z0-9-]+:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
-      "description": "The repository the package is released from, as <forge>:<owner>/<repo>. The forges this catalogue fetches from are listed under forges in catalog.json. Every version is fetched from this repository's releases."
+      "description": "<forge>:<owner>/<repo>, with a forge from forges in catalog.json."
     },
     "homepage": {
       "type": "string",
       "pattern": "^https://[^\\s]+$",
       "maxLength": 200,
-      "description": "Where to read more. Without it, the listing links the website the package names, if any."
+      "description": "An https link."
     },
     "versions": {
       "type": "array",
       "minItems": 1,
-      "description": "Newest first. An update adds a version at the top and leaves the others as they are.",
+      "description": "Newest first. Published versions stay as they are.",
       "items": {
         "type": "object",
         "required": ["tag", "asset"],
@@ -64,23 +59,21 @@
         "properties": {
           "tag": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,63}$",
-            "description": "The release tag in the source repository."
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,63}$"
           },
           "asset": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,127}\\.(roxw|roxr|roxp|roxo)$",
-            "description": "The file attached to that release, under its kind's extension: .roxw, .roxr, .roxp or .roxo."
+            "description": "The release's file, with its kind's extension: .roxw, .roxr, .roxp or .roxo."
           },
           "notes": {
             "type": "string",
-            "maxLength": 1000,
-            "description": "Plain text about this version, shown with it."
+            "maxLength": 1000
           },
           "min_rox": {
             "type": "string",
             "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
-            "description": "The oldest rox it runs on. Without it, the policy's default in catalog.json."
+            "description": "The oldest rox it runs on, as X.Y.Z."
           }
         }
       }
@@ -88,11 +81,11 @@
     "moved_from": {
       "type": "string",
       "pattern": "^[a-z0-9-]+:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
-      "description": "Only when changing source: the source it had. Says the move is meant. A move is its own pull request, with no new version in it."
+      "description": "The previous source, set only in a pull request that moves it."
     },
     "allow_unconfined": {
       "type": "boolean",
-      "description": "Set by a maintainer, never by an author: lists a package rox's check reports as running outside rox's sandbox, marked as such in the index."
+      "description": "Maintainers only: lists a package that runs outside rox's sandbox."
     }
   }
 }

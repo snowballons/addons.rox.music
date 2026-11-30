@@ -1,26 +1,4 @@
-"""The site: rox's `/v1/` layout and a page for people, built from the
-entries and the published folder alone, so a rebuild from the same two
-gives the same bytes.
-
-The layout is what rox's client parses (`rox-net/src/sources/catalog.rs`):
-`v1/index.json`, `v1/packages/<id>.json`, `v1/files/<name>` and
-`v1/previews/<name>`, every path plain and relative. rox's parser ignores
-fields it doesn't read, so each field below is one an older rox does
-without.
-
-Each listed package carries `source`, the repository its versions come
-from as `<forge>:<owner>/<repo>`, and `source_url`, that repository's page
-from the forge's entry in catalog.json. rox shows `source` as text and
-opens `source_url` only as a homepage opens.
-
-A renderer or a plugin carries `sandbox`, `sandboxed` or `unconfined` as
-rox's report gives its tier. A sandboxed one that asks for more carries
-`asks`: `network` when it reaches the network, `hosts` when rox's report
-names the hosts, and `read` with the folders it reads. One that declares
-programs carries `programs`, their names, and one with native builds
-carries `platforms`, the keys it has a build for. rox lists an entry with
-no `sandbox` with the unconfined ones.
-"""
+"""The site: the v1/ layout rox's client parses (rox-net/src/sources/catalog.rs), and a page for people."""
 
 import html
 import json
@@ -32,15 +10,15 @@ from . import kinds
 from .fetch import repository_url
 
 KINDS = [
-    ("workspace", "Workspaces", "Looks for the whole window: panels, colours, shaders and pictures."),
-    ("renderer", "Renderers", "Programs that draw into a Renderer panel, a canvas or the backdrop. Each card says whether it runs in rox's sandbox."),
-    ("plugin", "Plugins", "Sources and providers that run as programs of their own. Each card says whether it runs in rox's sandbox."),
+    ("workspace", "Workspaces", "Looks for the whole window."),
+    ("renderer", "Renderers", "Programs that draw into a panel, a canvas or the backdrop."),
+    ("plugin", "Plugins", "Sources and providers that run as programs of their own."),
     ("object", "Objects", "Pieces to place on a canvas."),
 ]
 
 LOOSE = (
     "Renderers and plugins that run with your permissions",
-    "These run outside rox's sandbox and can reach everything you can. A maintainer allowed each one, and rox's Catalog shows them only behind a filter.",
+    "These run outside rox's sandbox and can reach everything you can. A maintainer allowed each one.",
 )
 
 FOLDERS = {
@@ -58,8 +36,6 @@ PLAIN_PART = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
 def plain(rel):
-    """rox's rule for a path the catalogue serves: relative, each part
-    letters, digits, dots, hyphens and underscores, none of them . or .."""
     parts = rel.split("/")
     return 0 < len(rel) <= 255 and all(PLAIN_PART.match(p) and p not in (".", "..") for p in parts)
 
@@ -155,8 +131,6 @@ def build_site(config, entries, store, out):
 
 
 def runs(report):
-    """How a renderer or a plugin runs, from rox's report on its newest
-    version, in the fields rox's client reads."""
     out = {"sandbox": "sandboxed" if report.get("sandboxed") else "unconfined"}
 
     asks = {}
@@ -182,7 +156,6 @@ def website(report):
 
 
 def copy_previews(store, package_id, sha256, report, v1):
-    """The newest version's pictures, in the order its card gives them."""
     folder = store.previews_dir(package_id, sha256)
     out = []
 
@@ -244,8 +217,6 @@ def page(config, listing):
     e = html.escape
     sections = []
 
-    # rox's Catalog window lists what runs with the user's permissions only
-    # behind a filter, so the page keeps those apart too.
     confined = [listed for listed in listing if listed[0].get("sandbox") != "unconfined"]
     loose = [listed for listed in listing if listed[0].get("sandbox") == "unconfined"]
 
@@ -277,16 +248,15 @@ def page(config, listing):
 <body>
 <main>
 <h1>{e(config.title)}</h1>
-<p>Workspaces, renderers, plugins and objects for rox, the music player. rox reads this catalogue in its Catalog window and installs from it; each file here was reviewed before it was listed, and rox checks its size and hash before it opens it.</p>
-<p>Install links open rox on the package. Without rox, every file is also listed with its source repository.</p>
+<p>Workspaces, renderers, plugins and objects for rox, the music player. Every file here was reviewed before it was listed. Install opens the package in rox.</p>
 {"".join(sections)}
 <section id="add"><h2>Getting something in</h2>
 <ol>
-<li>Publish the package's file as a release asset in your own repository: {files_words()}.</li>
-<li>Add <code>entries/&lt;id&gt;.json</code> to <a href="{repo}">the catalogue's repository</a> in a pull request, naming the repository, the release tag and the asset.</li>
-<li>The pull request's check runs rox's own checks on the file and posts what the package asks for. A maintainer reviews and merges it.</li>
+<li>Attach the package's file to a release in your own repository: {files_words()}.</li>
+<li>Add <code>entries/&lt;id&gt;.json</code> naming that release, in a pull request to <a href="{repo}">the catalogue's repository</a>.</li>
+<li>A maintainer reviews the check's report and merges it.</li>
 </ol>
-<p>The contributor guide in the repository has the rules, how updates work and how to host a catalogue of your own.</p>
+<p>The rules are in CONTRIBUTING.md in the repository.</p>
 </section>
 </main>
 </body>
@@ -295,7 +265,6 @@ def page(config, listing):
 
 
 def files_words():
-    """Each kind's file, for the page: a .roxw for a workspace, ..."""
     words = [f"<code>.{kind.ext}</code> for {article(kind.name)} {kind.name}" for kind in kinds.KINDS.values()]
     return "a " + ", ".join(words[:-1]) + " or " + words[-1]
 
@@ -305,8 +274,6 @@ def article(word):
 
 
 def runs_words(report):
-    """What the package gets to do, as the report says, in a line a user
-    can decide on. Nothing for a workspace or an object."""
     if not kinds.runs(report):
         return []
 

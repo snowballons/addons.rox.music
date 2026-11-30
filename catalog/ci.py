@@ -1,14 +1,3 @@
-"""The steps the workflows split around their write access.
-
-`get_rox` downloads the rox build catalog.json pins and checks its hash.
-`adopt` takes what a job without write access published and lets only
-additions through to the checkout the job with write access commits: a
-file already published can't be changed or removed, the lock can only
-gain versions, and each new version has to be the file its review pinned.
-`export_entries` reads a pull request's entries out of git as data, for a
-job that must not check the pull request out.
-"""
-
 import json
 import re
 import shutil
@@ -28,8 +17,6 @@ ENTRY_MAX = 1 << 20
 
 
 def get_rox(config, into):
-    """The rox catalog.json pins, downloaded, held to its hash and probed
-    with a .roxr. Without all three nothing is checked or published."""
     pin = config.rox
     missing = [name for name in ("version", "url", "sha256", "binary") if not pin.get(name)]
     if missing:
@@ -65,10 +52,7 @@ def get_rox(config, into):
 
 
 def adopt(current, proposed, pins=None):
-    """Copies `proposed`'s new files into `current` and takes its lock, once
-    every published version in `current` is in it unchanged, every new file
-    matches the lock, and, given `pins`, every new version is the file its
-    review pinned. Only the files the new versions name are copied."""
+    # The job that can push runs this on what the rox job wrote: additions only, each the pinned file.
     before, after = Store(current), Store(proposed)
 
     problems = after.verify()
@@ -112,8 +96,7 @@ def adopt(current, proposed, pins=None):
 
 
 def take(source, target):
-    # An artifact is a zip and holds no links, but a folder handed in by
-    # hand could, and a link would copy whatever it points at.
+    # A link would copy whatever it points at.
     if source.is_symlink() or not source.is_file():
         raise Refused(f"{source} isn't a plain file")
 
@@ -127,9 +110,7 @@ def take(source, target):
 
 
 def export_entries(repo, rev, into):
-    """Every entries/<id>.json at `rev`, as plain files in `into`. Only
-    regular files with an entry's name and size are written; a link, a
-    folder or a submodule under entries/ is skipped and named."""
+    # Reads entries out of git as data, so the review job never checks out the pull request.
     into = Path(into)
     into.mkdir(parents=True, exist_ok=True)
 
@@ -153,7 +134,5 @@ def export_entries(repo, rev, into):
 
 
 def read_merged(path):
-    """The merged pull requests a publish may take pins from, as written
-    by the workflow from GitHub's API: [{"number", "head"}]."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     return [{"number": int(pr["number"]), "head": str(pr["head"])} for pr in data]

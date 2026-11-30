@@ -1,16 +1,3 @@
-"""Getting a release asset: from a forge over https in CI, or from a local
-folder laid out the same way, so the whole build runs offline.
-
-A local folder holds `<forge>/<owner>/<repo>/<tag>/<asset>`, the parts of
-the URL the forge would serve it from.
-
-Over the network every hop is held to the forge's own entry in
-catalog.json: https only, a host the forge lists under `hosts`, at most
-`MAX_REDIRECTS` redirects, and the body refused past its cap while it
-streams. A forge serves release assets from other hosts than its pages,
-so `hosts` names every host a download may end on.
-"""
-
 import os
 import urllib.error
 import urllib.parse
@@ -39,8 +26,6 @@ def repository_url(forges, source):
 
 
 def forge_hosts(forges, url):
-    """The hosts a download of `url` may end on: those of the forge whose
-    entry names its host. A URL no forge names gets none, so it's refused."""
     host = urllib.parse.urlsplit(url).hostname or ""
     for forge in forges.values():
         if host in forge.get("hosts", []):
@@ -49,9 +34,9 @@ def forge_hosts(forges, url):
 
 
 def check_hop(url, hosts, loopback=False):
-    """Refuses a URL the fetch may not touch. `loopback` lets plain http to
-    127.0.0.1 through, for the tests' local server and nothing else."""
     parts = urllib.parse.urlsplit(url)
+
+    # loopback is for the tests' local server only.
     local = loopback and parts.scheme == "http" and parts.hostname == "127.0.0.1"
 
     if parts.scheme != "https" and not local:
@@ -65,8 +50,7 @@ def check_hop(url, hosts, loopback=False):
 
 
 class _Hops(urllib.request.HTTPRedirectHandler):
-    """Holds each redirect to `check_hop` before urllib follows it, so a
-    refused hop is never connected to."""
+    # Checks each redirect before urllib follows it, so a refused host is never connected to.
 
     max_redirections = MAX_REDIRECTS
 
@@ -81,12 +65,9 @@ class _Hops(urllib.request.HTTPRedirectHandler):
 
 
 def download(url, hosts, cap, out, loopback=False):
-    """`url` into the file `out`, refused past `cap` bytes. Nothing is left
-    at `out` when it's refused."""
     check_hop(url, hosts, loopback)
 
-    # No proxy from the environment: every connection goes where the hop
-    # check said it could.
+    # No proxy from the environment: every connection goes where check_hop allowed.
     opener = urllib.request.build_opener(_Hops(hosts, loopback), urllib.request.ProxyHandler({}))
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
 
@@ -130,8 +111,6 @@ def _drop(path):
 
 
 def fetch(forges, source, tag, asset, kind, cap, into, assets=None):
-    """The asset as a file under `into`, refused past `cap` bytes, or
-    before anything is asked for when it isn't a `kind`'s file."""
     wrong = kinds.wrong_asset(kind, asset)
     if wrong:
         raise Refused(f"{source} {tag}: {wrong}")

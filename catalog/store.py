@@ -1,19 +1,4 @@
-"""The published files and the record of them.
-
-Everything the site serves from a package lives here, under names that
-carry the file's hash, so a new version is always a new file. In CI this
-folder is a checkout of the `published` branch, which only the publish
-workflow writes to. Locally it's any folder.
-
-    lock.json                       what was published, and from where
-    files/<id>-<version>-<hash>.<ext>
-    reports/<file>.json             rox's report on the file when it was published
-    previews/<id>/<hash>/<picture>  the pictures that passed rox's checks
-
-A file is written once. Every build checks each one against the lock
-before it does anything else, and a file the lock doesn't name is a
-problem too.
-"""
+"""The published folder. A file in it is written once and never changed."""
 
 import hashlib
 import json
@@ -34,8 +19,6 @@ def sha256_of(path):
 
 
 def file_name(package_id, version, sha256, kind):
-    """`<id>-<version>-<first 12 of the hash>.<ext>`, every part a plain
-    path component rox accepts."""
     slug = re.sub(r"[^A-Za-z0-9._-]+", "-", version).strip("-.")[:32] or "v"
     return f"{package_id}-{slug}-{sha256[:12]}.{kinds.of(kind).ext}"
 
@@ -60,8 +43,6 @@ class Store:
         return self.root / "previews" / package_id / sha256[:12]
 
     def verify(self):
-        """Every published file at the size and hash the lock gives it, and
-        nothing in files/ the lock doesn't name."""
         problems = []
         named = set()
 
@@ -95,7 +76,6 @@ class Store:
         return problems
 
     def add(self, package_id, kind, source, version, source_file, report, previews):
-        """One new version, newest first. Refused if its name is taken."""
         target = self.path(version["file"])
         if target.exists():
             raise Refused(f"{package_id}: {version['file']} is already published; a published file never changes")

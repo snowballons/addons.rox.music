@@ -1,28 +1,3 @@
-"""The catalogue's build.
-
-    python3 -m catalog check   --rox <rox> [--assets <dir>] [--published <dir>] [--review <file>] [--fetched <file>]
-    python3 -m catalog publish --rox <rox> [--assets <dir>] [--published <dir>] [--pins <dir> --merged <file> --held <file>]
-    python3 -m catalog site    [--published <dir>] [--out <dir>] [--repository <url>]
-    python3 -m catalog rox     --out <dir>
-    python3 -m catalog adopt   --published <dir> --proposed <dir> [--pins <dir> --merged <file>]
-    python3 -m catalog pin     --entries <dir> --published <dir> --claimed <file> --pr <n> --head <sha>
-                               --pins <dir> --header <file> [--changed <file>] [--assets <dir>]
-    python3 -m catalog export  --rev <commit> --entries <dir>
-
-`check` reads every entry, fetches each version not yet published, runs
-rox's checks and the policy on it, and writes the review and the list of
-what it fetched. It writes nothing to the published folder. `publish` does
-the same and then adds the new files to the published folder; given pins,
-it publishes only the files the reviews pinned and writes what it held.
-`site` writes the site from the entries and the published folder. `rox`
-downloads the rox build catalog.json pins and prints its path. `adopt`
-takes only the additions from a proposed published folder into the real
-one. `pin` fetches the new versions of a pull request's entries without
-running anything and records their hashes when the check saw the same.
-`export` writes a commit's entries out of git as plain files. Each exits 1
-when something is refused, with every reason on stderr.
-"""
-
 import argparse
 import datetime
 import json
@@ -43,9 +18,6 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def hostile(entries):
-    """Entry text that could hide or reorder words around it: control,
-    format, line and paragraph separator characters, which include every
-    bidirectional override and zero-width character."""
     problems = []
     for entry in entries.values():
         texts = [(name, entry.data.get(name, "")) for name in ("name", "summary", "homepage", "moved_from")]
@@ -62,7 +34,6 @@ def hostile(entries):
 
 
 def now():
-    """UTC to the second. SOURCE_DATE_EPOCH pins it, for tests and rebuilds."""
     pinned = os.environ.get("SOURCE_DATE_EPOCH")
     moment = (
         datetime.datetime.fromtimestamp(int(pinned), datetime.timezone.utc)
@@ -98,8 +69,6 @@ def publish(plan, store, stamp):
 
 
 def given_pins(args):
-    """The pins a publish or an adopt holds new versions to, or None when
-    neither flag is given, as on a maintainer's own machine."""
     if args.pins is None and args.merged is None:
         return None
     if args.pins is None or args.merged is None:
@@ -216,8 +185,6 @@ def main(argv=None):
 
 
 def pin(args, config, entries, removed, store, problems):
-    """The review workflow's own fetch of a pull request's new versions,
-    recorded as its pin when the check fetched the same files."""
     for needed in ("entries", "claimed", "pr", "head", "pins", "header"):
         if getattr(args, needed) is None:
             raise Refused(f"pin needs --{needed}")
@@ -233,7 +200,7 @@ def pin(args, config, entries, removed, store, problems):
     outside = False
     if args.changed and args.changed.is_file():
         paths = args.changed.read_text(encoding="utf-8").split("\n")
-        # pending/ is entries waiting on a release, which the build never reads.
+        # The build never reads pending/, so a change there can't change the review.
         outside = any(p and not (p.startswith(("entries/", "pending/")) or p == "removed.json") for p in paths)
 
     args.header.parent.mkdir(parents=True, exist_ok=True)

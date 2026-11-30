@@ -1,11 +1,3 @@
-"""Reading what people write: catalog.json, the entries and the removed list.
-
-An entry is checked against schema/entry.schema.json by a small reader of
-the parts of JSON Schema that file uses, so the schema an editor checks
-against and the one the build checks against are the same file. Every
-error names the file and the field, and says what the field takes.
-"""
-
 import json
 import re
 from dataclasses import dataclass, field
@@ -15,8 +7,7 @@ from . import kinds
 
 
 class Refused(Exception):
-    """A problem an author or a maintainer can act on. The build collects
-    them and fails once with all of them."""
+    pass
 
 
 @dataclass
@@ -76,7 +67,6 @@ def load_schema(root):
 
 
 def load_removed(root):
-    """Ids that were listed once and are never given out again."""
     path = Path(root) / "removed.json"
     if not path.exists():
         return {}
@@ -88,14 +78,10 @@ def load_removed(root):
 
 
 def load_entries(root, schema, entries_dir=None):
-    """Every entries/*.json, checked, or every *.json in `entries_dir`.
-    Answers the entries and the problems, so one bad file doesn't hide the
-    others."""
     entries, problems = {}, []
 
     for path in sorted((Path(entries_dir) if entries_dir else Path(root) / "entries").glob("*.json")):
-        # A link could read a file from anywhere on the machine the build
-        # runs on.
+        # A link could read any file on the build machine.
         if path.is_symlink() or not path.is_file():
             problems.append(f"{path.name}: an entry has to be a plain file")
             continue
@@ -115,8 +101,6 @@ def load_entries(root, schema, entries_dir=None):
             problems.append(f"{path.name}: the file has to be named {data['id']}.json, after its id")
             continue
 
-        # The kind decides the file, and rox's client drops an entry whose
-        # file is another kind's, so this is refused before any fetch.
         wrong = [
             f"{path.name}: versions[{n}].asset: {why}"
             for n, version in enumerate(data["versions"])
@@ -126,8 +110,7 @@ def load_entries(root, schema, entries_dir=None):
             problems.extend(wrong)
             continue
 
-        # The schema's pattern lets these through, and each part becomes a
-        # folder name when an asset is read from a local folder.
+        # The schema allows . and .., and each part becomes a folder name under --assets.
         named = [data["source"]] + ([data["moved_from"]] if "moved_from" in data else [])
         if any(part in (".", "..") for source in named for part in split_source(source)[1:]):
             problems.append(f"{path.name}: an owner or a repository can't be . or ..")
@@ -139,9 +122,6 @@ def load_entries(root, schema, entries_dir=None):
 
 
 def validate(value, schema, where=""):
-    """The JSON Schema keywords schema/entry.schema.json uses, and no
-    others. A keyword this doesn't know is an error in the schema, so a
-    schema edit can't quietly stop being checked."""
     known = {
         "$schema", "$id", "title", "description", "type", "required",
         "additionalProperties", "properties", "pattern", "enum", "minLength",
@@ -204,7 +184,6 @@ def join(where, key):
 
 
 def split_source(source):
-    """`forge:owner/repo` as its three parts."""
     forge, rest = source.split(":", 1)
     owner, repo = rest.split("/", 1)
     return forge, owner, repo

@@ -1,8 +1,5 @@
-# Runs on every pull request, a fork's included. It has a read-only token
-# and no secrets, and it runs the pull request's own code, so it writes
-# nothing anywhere and nothing it says is trusted: the review and the list
-# of what it fetched go up as an artifact, and review.yml fetches the same
-# files itself before it pins them.
+# Runs the pull request's own code, a fork's included, so it has a read-only token and no secrets.
+# Nothing it writes is trusted: review.yml fetches the same files itself before pinning them.
 name: Check
 
 on:
@@ -25,14 +22,11 @@ jobs:
             mkdir published
           fi
 
-      # The libraries rox's Linux build links against. The check opens no
-      # window, but the loader still wants them.
       - name: Get rox
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq libasound2t64 libxcb1 libxkbcommon0 libxkbcommon-x11-0
-          # On its own line: a refusal inside `echo "$(...)"` would be lost and
-          # the step would pass with nothing to run.
+          # Keep on its own line: inside `echo "$(...)"` a refusal would be swallowed.
           rox=$(python3 -m catalog rox)
           echo "ROX=$rox" >> "$GITHUB_ENV"
 
