@@ -1,0 +1,11 @@
+{
+  "$schema": "../schema/entry.schema.json",
+  "id": "roxr-ember",
+  "kind": "renderer",
+  "name": "Ember",
+  "summary": "Glowing gas simulated on the GPU, moving with the music and coloured from the playing track's cover, in nine scenes.",
+  "source": "github:zealsprince/roxr-ember",
+  "versions": [
+    { "tag": "v1.0.0", "asset": "roxr-ember.roxr" }
+  ]
+}

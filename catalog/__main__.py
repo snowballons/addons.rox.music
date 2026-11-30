@@ -32,7 +32,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
-from . import ci, pins as pinning
+from . import ci, pins as pinning, rox
 from .entries import Refused, load_config, load_entries, load_removed, load_schema
 from .plan import make_plan
 from .review import write_held, write_review
@@ -186,6 +186,10 @@ def main(argv=None):
     if scratch.exists():
         shutil.rmtree(scratch)
 
+    why = rox.predates_roxr(args.rox, scratch / "probe")
+    if why:
+        return fail([rox.predates(f"the rox at {args.rox}", why)])
+
     plan = make_plan(config, entries, removed, store, args.rox, scratch, args.assets, args.recheck, pins)
     plan.problems[:0] = problems
 
@@ -229,7 +233,8 @@ def pin(args, config, entries, removed, store, problems):
     outside = False
     if args.changed and args.changed.is_file():
         paths = args.changed.read_text(encoding="utf-8").split("\n")
-        outside = any(p and not (p.startswith("entries/") or p == "removed.json") for p in paths)
+        # pending/ is entries waiting on a release, which the build never reads.
+        outside = any(p and not (p.startswith(("entries/", "pending/")) or p == "removed.json") for p in paths)
 
     args.header.parent.mkdir(parents=True, exist_ok=True)
     args.header.write_text(pinning.header(written, mismatches, unfetched, outside), encoding="utf-8")

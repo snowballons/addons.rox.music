@@ -54,8 +54,8 @@ def fetch_new(config, entries, removed, store, scratch, assets=None):
 
             tag, asset = version["tag"], version["asset"]
             try:
-                path = fetch(config.forges, entry.source, tag, asset, config.policy["max_bytes"][entry.kind],
-                             Path(scratch) / package_id / tag, assets)
+                path = fetch(config.forges, entry.source, tag, asset, entry.kind,
+                             config.policy["max_bytes"][entry.kind], Path(scratch) / package_id / tag, assets)
             except Refused as e:
                 problems.append(f"{package_id} {tag}: {e}")
                 continue

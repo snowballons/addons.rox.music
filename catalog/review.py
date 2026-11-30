@@ -11,6 +11,7 @@ mention, heading, issue reference or HTML.
 
 import re
 
+from . import kinds
 from .fetch import repository_url
 from .native import here
 
@@ -101,7 +102,7 @@ def facts(config, change, added):
         ("Licence", cell(report.get("license", ""))),
     ]
 
-    if report["format"] == "roxp":
+    if kinds.runs(report):
         rows += [
             ("Runs", sandbox_words(report)),
             ("Asks past the sandbox", joined(report.get("asks", []))),
@@ -196,7 +197,7 @@ def write_review(config, plan):
         parts = []
         for added in reversed(change.new):
             report = added.report
-            if previous is None and report["format"] == "roxp" and not report.get("sandboxed"):
+            if previous is None and kinds.runs(report) and not report.get("sandboxed"):
                 careful.append(f"{name}: runs {sandbox_words(report)}")
             careful.extend(f"{name} {lit(added.version)}: {line}" for line in widened(previous, report))
 
@@ -205,7 +206,7 @@ def write_review(config, plan):
                 body += [f"**Since {lit(previous.get('version', ''))}**", since_section(previous, report)]
             if report.get("description"):
                 body += ["**The package's description**", fenced(report["description"])]
-            if report["format"] == "roxp":
+            if kinds.runs(report):
                 card = "**The consent card**" + (" for someone updating" if report.get("update") else "")
                 body += [card, fenced(report["card_text"])]
             parts.insert(0, "\n\n".join(body))

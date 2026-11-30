@@ -16,6 +16,7 @@ import subprocess
 import tarfile
 from pathlib import Path
 
+from . import rox
 from .entries import Refused
 from .fetch import download, forge_hosts
 from .pins import key
@@ -27,9 +28,16 @@ ENTRY_MAX = 1 << 20
 
 
 def get_rox(config, into):
+    """The rox catalog.json pins, downloaded, held to its hash and probed
+    with a .roxr. Without all three nothing is checked or published."""
     pin = config.rox
-    if not pin.get("sha256"):
-        raise Refused("catalog.json pins no sha256 for rox; set rox.url and rox.sha256 to a release that has --check")
+    missing = [name for name in ("version", "url", "sha256", "binary") if not pin.get(name)]
+    if missing:
+        raise Refused(
+            f"catalog.json pins no rox release (rox.{', rox.'.join(missing)} empty). The build checks every package "
+            "with the pinned rox, and that has to be a release that has --check and reads .roxr files; "
+            "CONTRIBUTING.md says how to set the pin"
+        )
 
     into = Path(into)
     into.mkdir(parents=True, exist_ok=True)
@@ -48,6 +56,10 @@ def get_rox(config, into):
         with open(out, "wb") as sink:
             shutil.copyfileobj(source, sink)
     out.chmod(0o755)
+
+    why = rox.predates_roxr(out, into / "probe")
+    if why:
+        raise Refused(rox.predates(f"the pinned rox ({pin['version']})", why))
 
     return out
 

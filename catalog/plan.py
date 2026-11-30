@@ -14,12 +14,12 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import native, rox
+from . import kinds, native, rox
 from .entries import Refused
 from .fetch import fetch
 from .pins import key_of
 from .review import lit
-from .store import EXT, file_name, sha256_of
+from .store import file_name, sha256_of
 
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
@@ -212,7 +212,7 @@ def plan_entry(context, entry, recheck):
     if recheck and locked:
         for version in locked["versions"]:
             try:
-                again = fetch(context.config.forges, locked["source"], version["tag"], version["asset"],
+                again = fetch(context.config.forges, locked["source"], version["tag"], version["asset"], entry.kind,
                               context.config.policy["max_bytes"][entry.kind],
                               context.scratch / "recheck" / version["tag"], context.assets)
             except Refused as e:
@@ -238,11 +238,9 @@ def check_version(context, entry, version, previous_file, say):
     label = f"{tag} ({asset})"
     scratch = context.scratch
 
-    if not asset.endswith("." + EXT[entry.kind]):
-        say(f"{label}: a {entry.kind} is a .{EXT[entry.kind]} file")
-        return None
-
-    path = fetch(config.forges, entry.source, tag, asset, policy["max_bytes"][entry.kind], scratch / tag, context.assets)
+    kind = kinds.of(entry.kind)
+    path = fetch(config.forges, entry.source, tag, asset, entry.kind, policy["max_bytes"][entry.kind], scratch / tag,
+                 context.assets)
     digest = sha256_of(path)
     context.fetched.append({
         "id": entry.id, "source": entry.source, "tag": tag, "asset": asset,
@@ -261,7 +259,7 @@ def check_version(context, entry, version, previous_file, say):
             )
 
     previews = scratch / tag / "previews"
-    since = previous_file if entry.kind in ("renderer", "plugin") else None
+    since = previous_file if kind.runs else None
     report = rox.check(context.rox, path, scratch / tag / "tmp", since=since, previews=previews)
 
     if not report.get("ok"):
@@ -282,8 +280,10 @@ def check_version(context, entry, version, previous_file, say):
 
     if report["kind"] != entry.kind:
         refuse(f"rox reads it as a {report['kind']}, so its entry's kind is {report['kind']}")
-    if report["format"] == "roxp" and report["id"] != entry.id:
-        refuse(f"its plugin.json says id {report['id']}, and the entry is {entry.id}")
+    if report.get("format") != kind.ext:
+        refuse(f"rox reads it as a .{report.get('format')} file, and a {entry.kind} ships as a .{kind.ext}")
+    if kind.runs and report["id"] != entry.id:
+        refuse(f"its {kind.manifest} says id {report['id']}, and the entry is {entry.id}")
     if report["sha256"] != digest:
         refuse("rox read other bytes than the build holds")
 
@@ -330,7 +330,7 @@ def check_version(context, entry, version, previous_file, say):
 def runs_unconfined(report):
     """Whatever rox's report says a package's tier is. A workspace or an
     object runs nothing of its own, so it has none."""
-    return report.get("format") == "roxp" and not report.get("sandboxed")
+    return kinds.runs(report) and not report.get("sandboxed")
 
 
 def site_budget(policy, entries, store, changes):

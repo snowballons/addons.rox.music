@@ -11,7 +11,15 @@ rox's Catalog shows it only behind a filter.
 
 ## Adding a package
 
-1. Attach the `.roxp`, `.roxw` or `.roxo` to a release in your repository.
+1. Attach the package's file to a release in your repository. Its `kind` decides the file:
+
+   | `kind` | File | Manifest at its root | Made in rox by |
+   |---|---|---|---|
+   | `workspace` | `.roxw` | `workspace.json` | Settings > Workspace > Export |
+   | `renderer` | `.roxr` | `renderer.json` | Pack on the Renderers page in Developer mode |
+   | `plugin` | `.roxp` | `plugin.json` | Pack on the Plugins page in Developer mode |
+   | `object` | `.roxo` | `object.json` | Export Object on a canvas item |
+
 2. Add `entries/<id>.json`:
 
    ```json
@@ -37,6 +45,9 @@ with the reason when it can't. The review pins the file it read by its hash, and
 catalogue publishes that file and no other. Replace the asset after the review and it
 isn't listed until a new pull request is reviewed.
 
+An entry whose release isn't out yet waits in `pending/`, which the build never reads.
+Moving it to `entries/` once the release exists lists it like any other.
+
 The author, licence, description, version and previews come from the package itself.
 
 ## Updating a package
@@ -46,7 +57,8 @@ from the same `source`.
 
 ## Building locally
 
-Requires Python 3.11 or newer and a rox build that has `rox --check`.
+Requires Python 3.11 or newer and a rox build that has `rox --check` and reads `.roxr`
+files.
 
 ```sh
 python3 -m catalog check   --rox <rox> --assets <folder> --review build/review.md

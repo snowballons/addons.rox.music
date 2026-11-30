@@ -28,6 +28,7 @@ import re
 import shutil
 from pathlib import Path
 
+from . import kinds
 from .fetch import repository_url
 
 KINDS = [
@@ -115,7 +116,7 @@ def build_site(config, entries, store, out):
             summary["latest"]["requires"] = report["requires"]
         summary["source"] = locked["source"]
         summary["source_url"] = repository_url(config.forges, locked["source"])
-        if report.get("format") == "roxp":
+        if kinds.runs(report):
             summary.update(runs(report))
         if platforms_of(report):
             summary["platforms"] = platforms_of(report)
@@ -281,7 +282,7 @@ def page(config, listing):
 {"".join(sections)}
 <section id="add"><h2>Getting something in</h2>
 <ol>
-<li>Publish the file as a release asset in your own repository.</li>
+<li>Publish the package's file as a release asset in your own repository: {files_words()}.</li>
 <li>Add <code>entries/&lt;id&gt;.json</code> to <a href="{repo}">the catalogue's repository</a> in a pull request, naming the repository, the release tag and the asset.</li>
 <li>The pull request's check runs rox's own checks on the file and posts what the package asks for. A maintainer reviews and merges it.</li>
 </ol>
@@ -293,10 +294,20 @@ def page(config, listing):
 """
 
 
+def files_words():
+    """Each kind's file, for the page: a .roxw for a workspace, ..."""
+    words = [f"<code>.{kind.ext}</code> for {article(kind.name)} {kind.name}" for kind in kinds.KINDS.values()]
+    return "a " + ", ".join(words[:-1]) + " or " + words[-1]
+
+
+def article(word):
+    return "an" if word[0] in "aeiou" else "a"
+
+
 def runs_words(report):
     """What the package gets to do, as the report says, in a line a user
     can decide on. Nothing for a workspace or an object."""
-    if report.get("format") != "roxp":
+    if not kinds.runs(report):
         return []
 
     lines = []

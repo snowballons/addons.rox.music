@@ -7,6 +7,6 @@
   "tags": ["three", "sky", "bubbles"],
   "source": "github:zealsprince/roxx-aero",
   "versions": [
-    { "tag": "v1.0.0", "asset": "roxr-aero.roxp" }
+    { "tag": "v1.0.0", "asset": "roxr-aero.roxr" }
   ]
 }

@@ -22,11 +22,12 @@ import threading
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
-from catalog import native, pins
+from catalog import kinds, native, pins, rox
 from catalog.__main__ import hostile, main
 from catalog.ci import adopt, export_entries
-from catalog.entries import Entry, Refused, load_schema, validate
+from catalog.entries import Entry, Refused, load_entries, load_removed, load_schema, validate
 from catalog.fetch import check_hop, download
 from catalog.plan import runs_unconfined
 from catalog.review import lit, sandbox_words
@@ -130,17 +131,20 @@ class Catalogue:
             "asset": name, "bytes": path.stat().st_size, "sha256": sha256(path),
         }
 
-    def package(self, package_id, manifest, files, tag="v1.0.0"):
-        """A .roxp of the test's own in the assets folder, and its entry."""
-        path = self.asset(package_id, tag, f"{package_id}.roxp")
+    def package(self, package_id, manifest, files, tag="v1.0.0", kind="renderer", manifest_name=None):
+        """A package of the test's own in the assets folder, packed as rox
+        packs one under its kind's names, and its entry. `manifest_name`
+        puts the manifest under another name."""
+        names = kinds.of(kind)
+        path = self.asset(package_id, tag, f"{package_id}.{names.ext}")
         path.parent.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(path, "w") as archive:
-            archive.writestr("plugin.json", json.dumps(manifest))
-            for name, data in files.items():
-                archive.writestr(name, data)
+
+        contents = {name: data.encode() if isinstance(data, str) else data for name, data in files.items()}
+        contents[manifest_name or names.manifest] = json.dumps(manifest).encode()
+        rox.pack(path, contents)
 
         self.write_entry({
-            "id": package_id, "kind": "renderer", "name": "Test", "summary": "A test package.",
+            "id": package_id, "kind": kind, "name": "Test", "summary": "A test package.",
             "source": f"github:rox-fixtures/{package_id}", "versions": [{"tag": tag, "asset": path.name}],
         })
         return path
@@ -206,6 +210,34 @@ class Schema(unittest.TestCase):
         data["versions"] = [{"tag": "v1", "asset": "plain.zip"}]
         self.assertTrue(any("versions[0].asset" in error for error in self.check(data)))
 
+    def test_the_schema_takes_the_kinds_and_files_the_table_names(self):
+        schema = load_schema(REPO)
+        self.assertEqual(schema["properties"]["kind"]["enum"], list(kinds.KINDS))
+
+        pattern = schema["properties"]["versions"]["items"]["properties"]["asset"]["pattern"]
+        exts = re.search(r"\\\.\(([a-z|]+)\)\$$", pattern).group(1).split("|")
+        self.assertEqual(exts, [kind.ext for kind in kinds.KINDS.values()])
+
+    def test_a_plugin_entry_naming_a_roxr_is_refused_with_what_to_change(self):
+        catalogue = Catalogue(self)
+        catalogue.entry("tones", versions=[{"tag": "v1.0.0", "asset": "tones.roxr"}])
+
+        entries, problems = load_entries(catalogue.dir, load_schema(REPO))
+        self.assertEqual(entries, {})
+        self.assertEqual(problems, [
+            "tones.json: versions[0].asset: tones.roxr is a renderer's file (.roxr), and a plugin ships as a .roxp "
+            "file with a plugin.json manifest. Name the .roxp the release holds, or set kind to renderer if that's "
+            "what it is"
+        ])
+
+    def test_every_waiting_entry_is_ready_to_list(self):
+        listed = {path.stem for path in (REPO / "entries").glob("*.json")} | set(load_removed(REPO))
+        entries, problems = load_entries(REPO, load_schema(REPO), REPO / "pending")
+
+        self.assertEqual(problems, [])
+        self.assertEqual(sorted(entries), sorted(path.stem for path in (REPO / "pending").glob("*.json")))
+        self.assertEqual(listed & set(entries), set())
+
     def test_the_file_is_named_for_its_id(self):
         catalogue = Catalogue(self)
         data = catalogue.entry("plain")
@@ -251,7 +283,7 @@ class Tiers(unittest.TestCase):
 
     def test_a_report_outside_the_sandbox_says_so_by_its_tier(self):
         plugin = {"format": "roxp", "kind": "plugin", "sandbox": "plugin", "sandboxed": False}
-        renderer = {"format": "roxp", "kind": "renderer", "sandbox": "unconfined", "sandboxed": False}
+        renderer = {"format": "roxr", "kind": "renderer", "sandbox": "unconfined", "sandboxed": False}
         self.assertTrue(runs_unconfined(plugin) and runs_unconfined(renderer))
         self.assertIn("rox reports `plugin`", sandbox_words(plugin))
         self.assertIn("its manifest asks for that", sandbox_words(renderer))
@@ -267,6 +299,65 @@ class Markdown(unittest.TestCase):
         self.assertEqual(lit("a|b", table=True), "`a\\|b`")
         self.assertEqual(lit(""), "none")
         self.assertEqual(outside_code(lit("[x](https://e) @a")), "")
+
+
+class RoxPin(unittest.TestCase):
+    """The rox the build runs has to read .roxr files, or nothing runs."""
+
+    def old_rox(self, catalogue):
+        """A stand-in for a rox from before .roxr, refusing the file by its
+        extension as one would."""
+        path = catalogue.dir / "old-rox"
+        path.write_text(
+            "#!/bin/sh\n"
+            "echo '{\"ok\": false, \"file\": \"probe.roxr\", \"refused\": \"it isn'\"'\"'t a .roxp, .roxw or .roxo file\"}'\n"
+            "exit 1\n"
+        )
+        path.chmod(0o755)
+        return path
+
+    def test_a_rox_that_predates_roxr_stops_the_build_before_any_package(self):
+        catalogue = Catalogue(self)
+        catalogue.entry("plain")
+        fetched = catalogue.dir / "fetched.json"
+
+        argv = ["check", "--root", str(catalogue.dir), "--assets", str(catalogue.assets),
+                "--rox", str(self.old_rox(catalogue)), "--fetched", str(fetched)]
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = main(argv)
+
+        self.assertEqual(code, 1)
+        self.assertIn("predates .roxr, so it would refuse every renderer", err.getvalue())
+        self.assertIn("it isn't a .roxp, .roxw or .roxo file", err.getvalue())
+        self.assertFalse(fetched.exists())
+
+    def test_no_pinned_release_is_refused_with_what_to_set(self):
+        catalogue = Catalogue(self)
+        code, err = catalogue.run("rox")
+        self.assertEqual(code, 1)
+        self.assertIn("catalog.json pins no rox release", err)
+        self.assertIn("has --check and reads .roxr files", err)
+
+
+class KindFromReport(unittest.TestCase):
+    """rox's report has the last word on what a package is."""
+
+    def test_a_package_rox_reads_as_another_kind_is_refused(self):
+        catalogue = Catalogue(self)
+        catalogue.entry("fixture-bars")
+        path = catalogue.asset("bars", "v1.0.0", "bars.roxr")
+        report = {
+            "ok": True, "kind": "plugin", "format": "roxr", "id": "bars", "sha256": sha256(path),
+            "bytes": path.stat().st_size, "author": "someone", "license": "MIT", "sandboxed": True,
+        }
+
+        with mock.patch.object(rox, "predates_roxr", return_value=None), \
+                mock.patch.object(rox, "check", return_value=report):
+            code, err = catalogue.run("check")
+
+        self.assertEqual(code, 1)
+        self.assertIn("rox reads it as a plugin, so its entry's kind is plugin", err)
 
 
 class Native(unittest.TestCase):
@@ -417,20 +508,20 @@ class Pins(unittest.TestCase):
         catalogue = Catalogue(self)
         catalogue.entry("fixture-bars")
 
-        header = catalogue.pin(7, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxp")])
+        header = catalogue.pin(7, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
         self.assertIn("Pinned for publishing", header)
 
         record = json.loads((catalogue.pins / "7.json").read_text())
         self.assertEqual(record["head"], "a" * 40)
-        self.assertEqual(record["versions"], [catalogue.fetched("bars", "v1.0.0", "bars.roxp")])
+        self.assertEqual(record["versions"], [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
 
     def test_an_asset_that_moved_during_review_pins_nothing(self):
         catalogue = Catalogue(self)
         catalogue.entry("fixture-bars")
-        catalogue.pin(7, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxp")])
-        claimed = catalogue.fetched("bars", "v1.0.0", "bars.roxp")
+        catalogue.pin(7, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
+        claimed = catalogue.fetched("bars", "v1.0.0", "bars.roxr")
 
-        shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxp"), catalogue.asset("bars", "v1.0.0", "bars.roxp"))
+        shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxr"), catalogue.asset("bars", "v1.0.0", "bars.roxr"))
         header = catalogue.pin(7, "b" * 40, [claimed])
 
         self.assertIn("Nothing is pinned", header)
@@ -440,11 +531,11 @@ class Pins(unittest.TestCase):
     def test_a_re_review_replaces_the_pin(self):
         catalogue = Catalogue(self)
         data = catalogue.entry("fixture-bars")
-        catalogue.pin(7, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxp")])
+        catalogue.pin(7, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
 
-        data["versions"] = [{"tag": "v1.1.0", "asset": "bars.roxp"}]
+        data["versions"] = [{"tag": "v1.1.0", "asset": "bars.roxr"}]
         catalogue.write_entry(data)
-        catalogue.pin(7, "b" * 40, [catalogue.fetched("bars", "v1.1.0", "bars.roxp")])
+        catalogue.pin(7, "b" * 40, [catalogue.fetched("bars", "v1.1.0", "bars.roxr")])
 
         record = json.loads((catalogue.pins / "7.json").read_text())
         self.assertEqual(record["head"], "b" * 40)
@@ -453,7 +544,7 @@ class Pins(unittest.TestCase):
     def test_a_claim_that_isnt_the_shape_counts_as_nothing(self):
         catalogue = Catalogue(self)
         catalogue.entry("fixture-bars")
-        claimed = dict(catalogue.fetched("bars", "v1.0.0", "bars.roxp"), sha256="not a hash")
+        claimed = dict(catalogue.fetched("bars", "v1.0.0", "bars.roxr"), sha256="not a hash")
 
         header = catalogue.pin(7, "a" * 40, [claimed])
         self.assertIn("didn't report fetching it", header)
@@ -462,7 +553,7 @@ class Pins(unittest.TestCase):
     def test_a_publish_takes_only_pins_whose_head_was_merged(self):
         catalogue = Catalogue(self)
         catalogue.entry("fixture-bars")
-        catalogue.pin(7, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxp")])
+        catalogue.pin(7, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
 
         self.assertEqual(len(pins.select(catalogue.pins, [{"number": 7, "head": "a" * 40}])), 1)
         self.assertEqual(pins.select(catalogue.pins, [{"number": 7, "head": "c" * 40}]), {})
@@ -471,9 +562,9 @@ class Pins(unittest.TestCase):
     def test_two_pull_requests_pinning_one_version_apart_pin_neither(self):
         catalogue = Catalogue(self)
         catalogue.entry("fixture-bars")
-        catalogue.pin(7, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxp")])
-        shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxp"), catalogue.asset("bars", "v1.0.0", "bars.roxp"))
-        catalogue.pin(8, "b" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxp")])
+        catalogue.pin(7, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
+        shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxr"), catalogue.asset("bars", "v1.0.0", "bars.roxr"))
+        catalogue.pin(8, "b" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
 
         merged = [{"number": 7, "head": "a" * 40}, {"number": 8, "head": "b" * 40}]
         self.assertEqual(pins.select(catalogue.pins, merged), {})
@@ -521,7 +612,7 @@ class Build(unittest.TestCase):
         self.assertEqual(kinds, {"bars": "renderer", "now-line": "object", "plain": "workspace", "tones": "plugin"})
 
         tones = next(p for p in index["packages"] if p["id"] == "tones")
-        self.assertEqual(tones["sandbox"], "unconfined")
+        self.assertEqual(tones["sandbox"], "sandboxed")
         self.assertEqual(tones["source"], "github:rox-fixtures/tones")
         self.assertEqual(tones["source_url"], "https://github.com/rox-fixtures/tones")
 
@@ -533,8 +624,9 @@ class Build(unittest.TestCase):
 
     def test_the_index_says_how_each_package_runs(self):
         catalogue = Catalogue(self)
-        for name in ("plain", "fixture-bars", "asker", "tones"):
+        for name in ("plain", "fixture-bars", "asker"):
             catalogue.entry(name)
+        catalogue.entry("loose", allow_unconfined=True)
         manifest = renderer_manifest("prog", {"script": {"path": "r.py", "interpreter": "python3"}})
         catalogue.package("prog", {**manifest, "programs": ["rox-no-such-program"]}, {"r.py": "print()"})
 
@@ -550,8 +642,8 @@ class Build(unittest.TestCase):
         self.assertEqual(packages["prog"]["programs"], ["rox-no-such-program"])
 
         # Outside the sandbox nothing is an ask, and a look runs nothing.
-        self.assertEqual(packages["tones"]["sandbox"], "unconfined")
-        self.assertNotIn("asks", packages["tones"])
+        self.assertEqual(packages["loose"]["sandbox"], "unconfined")
+        self.assertNotIn("asks", packages["loose"])
         for field in ("sandbox", "asks", "programs"):
             self.assertNotIn(field, packages["plain"])
 
@@ -559,7 +651,7 @@ class Build(unittest.TestCase):
         page = (catalogue.dir / "_site" / "index.html").read_text()
         apart = page.index('<section id="unconfined">')
         self.assertLess(page.index('<section id="object">'), apart)
-        self.assertGreater(page.index('id="tones"'), apart)
+        self.assertGreater(page.index('id="loose"'), apart)
         self.assertLess(page.index('id="asker"'), apart)
 
         site = catalogue.dir / "_site"
@@ -596,7 +688,7 @@ class Build(unittest.TestCase):
         data = catalogue.entry("fixture-bars")
         self.assertEqual(catalogue.run("publish")[0], 0)
 
-        data["versions"].insert(0, {"tag": "v1.1.0", "asset": "bars.roxp", "notes": "Now with cover art."})
+        data["versions"].insert(0, {"tag": "v1.1.0", "asset": "bars.roxr", "notes": "Now with cover art."})
         catalogue.write_entry(data)
         code, err = catalogue.run("check")
         self.assertEqual(code, 0, err)
@@ -622,7 +714,7 @@ class Build(unittest.TestCase):
         published = catalogue.lock["packages"]["bars"]["versions"][0]
 
         # The author swaps the asset under the tag that was published.
-        shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxp"), catalogue.asset("bars", "v1.0.0", "bars.roxp"))
+        shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxr"), catalogue.asset("bars", "v1.0.0", "bars.roxr"))
 
         code, err = catalogue.run("check", "--recheck")
         self.assertEqual(code, 0, err)
@@ -678,7 +770,7 @@ class Build(unittest.TestCase):
 
         # Meant, but carrying a new version with it.
         data["moved_from"] = "github:rox-fixtures/bars"
-        data["versions"].insert(0, {"tag": "v1.1.0", "asset": "bars.roxp"})
+        data["versions"].insert(0, {"tag": "v1.1.0", "asset": "bars.roxr"})
         catalogue.write_entry(data)
         code, err = catalogue.run("check")
         self.assertEqual(code, 1)
@@ -692,9 +784,7 @@ class Build(unittest.TestCase):
 
     def test_an_unconfined_package_needs_a_maintainers_allow(self):
         catalogue = Catalogue(self)
-        data = catalogue.entry("tones")
-        del data["allow_unconfined"]
-        catalogue.write_entry(data)
+        data = catalogue.entry("loose")
 
         code, err = catalogue.run("check")
         self.assertEqual(code, 1)
@@ -710,17 +800,6 @@ class Build(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("this catalogue doesn't list that", err)
 
-    def test_a_renderer_that_asks_out_of_the_sandbox_needs_the_allow_too(self):
-        catalogue = Catalogue(self)
-        catalogue.write_entry({
-            "id": "loose", "kind": "renderer", "name": "Loose", "summary": "Runs unconfined.",
-            "source": "github:rox-fixtures/loose", "versions": [{"tag": "v1.0.0", "asset": "loose.roxp"}],
-        })
-
-        code, err = catalogue.run("check")
-        self.assertEqual(code, 1)
-        self.assertIn("runs outside rox's sandbox", err)
-
     def test_an_oversized_file_is_refused(self):
         catalogue = Catalogue(self)
         catalogue.entry("fixture-bars")
@@ -732,8 +811,8 @@ class Build(unittest.TestCase):
 
     def test_a_package_rox_refuses_is_refused_with_roxs_reason(self):
         catalogue = Catalogue(self)
-        catalogue.entry("asker", versions=[{"tag": "v1.0.0", "asset": "asker.roxp"}])
-        fake = catalogue.asset("asker", "v1.0.0", "asker.roxp")
+        catalogue.entry("asker", versions=[{"tag": "v1.0.0", "asset": "asker.roxr"}])
+        fake = catalogue.asset("asker", "v1.0.0", "asker.roxr")
         fake.write_bytes(b"<html>not a package</html>")
 
         code, err = catalogue.run("check")
@@ -743,18 +822,18 @@ class Build(unittest.TestCase):
     def test_an_asset_that_isnt_there_fails_the_check_and_publishes_nothing(self):
         catalogue = Catalogue(self)
         catalogue.entry("plain")
-        catalogue.entry("fixture-bars", versions=[{"tag": "v9.0.0", "asset": "bars.roxp"}])
+        catalogue.entry("fixture-bars", versions=[{"tag": "v9.0.0", "asset": "bars.roxr"}])
 
         code, err = catalogue.run("publish")
         self.assertEqual(code, 1)
-        self.assertIn("bars: github:rox-fixtures/bars v9.0.0: bars.roxp isn't in the assets folder", err)
+        self.assertIn("bars: github:rox-fixtures/bars v9.0.0: bars.roxr isn't in the assets folder", err)
         self.assertEqual(catalogue.lock["packages"], {})
 
     def test_a_package_that_would_run_its_own_interpreter_is_refused(self):
         catalogue = Catalogue(self)
         catalogue.write_entry({
             "id": "evil", "kind": "renderer", "name": "Evil", "summary": "A probe.",
-            "source": "github:rox-fixtures/evil", "versions": [{"tag": "v1.0.0", "asset": "evil.roxp"}],
+            "source": "github:rox-fixtures/evil", "versions": [{"tag": "v1.0.0", "asset": "evil.roxr"}],
         })
 
         code, err = catalogue.run("check")
@@ -870,7 +949,7 @@ class Build(unittest.TestCase):
         current = catalogue.dir / "current"
         shutil.copytree(catalogue.dir / "published", current)
 
-        data["versions"].insert(0, {"tag": "v1.1.0", "asset": "bars.roxp"})
+        data["versions"].insert(0, {"tag": "v1.1.0", "asset": "bars.roxr"})
         catalogue.write_entry(data)
         self.assertEqual(catalogue.run("publish")[0], 0)
 
@@ -889,7 +968,7 @@ class Build(unittest.TestCase):
     def test_adopting_refuses_a_version_no_review_pinned(self):
         catalogue = Catalogue(self)
         catalogue.entry("fixture-bars")
-        catalogue.pin(3, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxp")])
+        catalogue.pin(3, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
         self.assertEqual(catalogue.run("publish")[0], 0)
         current = catalogue.dir / "current"
         current.mkdir()
@@ -901,13 +980,51 @@ class Build(unittest.TestCase):
         adopt(current, catalogue.dir / "published", pins.select(catalogue.pins, [{"number": 3, "head": "a" * 40}]))
         self.assertIn("bars", json.loads((current / "lock.json").read_text())["packages"])
 
-    def test_a_kind_that_doesnt_match_the_file_is_refused(self):
+    def test_a_renderer_entry_naming_a_roxp_is_refused_before_anything_is_fetched(self):
         catalogue = Catalogue(self)
-        catalogue.entry("tones", kind="renderer")
+        catalogue.entry("plain")
+        catalogue.entry("fixture-bars", versions=[{"tag": "v1.0.0", "asset": "bars.roxp"}])
+
+        code, err = catalogue.run("check", "--fetched", str(catalogue.dir / "fetched.json"))
+        self.assertEqual(code, 1)
+        self.assertIn(
+            "bars.json: versions[0].asset: bars.roxp is a plugin's file (.roxp), and a renderer ships as a .roxr "
+            "file with a renderer.json manifest. Name the .roxr the release holds, or set kind to plugin if that's "
+            "what it is", err)
+
+        fetched = json.loads((catalogue.dir / "fetched.json").read_text())
+        self.assertEqual([item["id"] for item in fetched], ["plain"])
+        self.assertIn("bars.roxp is a plugin's file", catalogue.review)
+
+    def test_a_roxr_holding_plugin_json_is_refused_and_the_review_says_why(self):
+        catalogue = Catalogue(self)
+        manifest = renderer_manifest("mixed", {"script": {"path": "run.py", "interpreter": "python3"}})
+        catalogue.package("mixed", manifest, {"run.py": "print(1)\n"}, manifest_name="plugin.json")
 
         code, err = catalogue.run("check")
         self.assertEqual(code, 1)
-        self.assertIn("rox reads it as a plugin", err)
+        why = "This is a renderer. A renderer ships as a .roxr file with a renderer.json manifest."
+        self.assertIn(f"mixed: v1.0.0 (mixed.roxr): rox refuses it: {why}", err)
+        self.assertIn(why, catalogue.review)
+
+    def test_a_renderer_is_listed_as_a_roxr_that_reads_back_through_rox(self):
+        catalogue = Catalogue(self)
+        catalogue.entry("fixture-bars")
+
+        self.assertEqual(catalogue.run("publish")[0], 0)
+        self.assertEqual(catalogue.run("site")[0], 0)
+
+        site = catalogue.dir / "_site"
+        bars = catalogue.index()["packages"][0]
+        record = json.loads((site / "v1" / "packages" / "bars.json").read_text())
+        self.assertTrue(bars["latest"]["file"].endswith(".roxr"), bars)
+        self.assertTrue(all(version["file"].endswith(".roxr") for version in record["versions"]), record)
+        self.assertTrue((site / "v1" / bars["latest"]["file"]).is_file())
+
+        run = subprocess.run([ROX, "--check-catalog", str(site)], capture_output=True, text=True)
+        report = json.loads(run.stdout)
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["packages"], 1)
 
 
 @needs_rox
@@ -919,7 +1036,7 @@ class PinnedPublish(unittest.TestCase):
         self.data = self.catalogue.entry("fixture-bars")
         self.catalogue.entry("plain")
         self.catalogue.pin(5, "a" * 40, [
-            self.catalogue.fetched("bars", "v1.0.0", "bars.roxp"),
+            self.catalogue.fetched("bars", "v1.0.0", "bars.roxr"),
             self.catalogue.fetched("plain", "v1.0.0", "plain.roxw"),
         ])
 
@@ -931,8 +1048,8 @@ class PinnedPublish(unittest.TestCase):
 
     def test_an_asset_changed_after_review_is_held_and_the_rest_publish(self):
         catalogue = self.catalogue
-        reviewed = catalogue.fetched("bars", "v1.0.0", "bars.roxp")["sha256"]
-        shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxp"), catalogue.asset("bars", "v1.0.0", "bars.roxp"))
+        reviewed = catalogue.fetched("bars", "v1.0.0", "bars.roxr")["sha256"]
+        shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxr"), catalogue.asset("bars", "v1.0.0", "bars.roxr"))
 
         code, err = catalogue.run("publish", *catalogue.merged((5, "a" * 40)))
         self.assertEqual(code, 0, err)
@@ -951,8 +1068,8 @@ class PinnedPublish(unittest.TestCase):
 
     def test_a_held_version_holds_every_newer_one(self):
         catalogue = self.catalogue
-        shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxp"), catalogue.asset("bars", "v1.0.0", "bars.roxp"))
-        self.data["versions"].insert(0, {"tag": "v1.1.0", "asset": "bars.roxp"})
+        shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxr"), catalogue.asset("bars", "v1.0.0", "bars.roxr"))
+        self.data["versions"].insert(0, {"tag": "v1.1.0", "asset": "bars.roxr"})
         catalogue.write_entry(self.data)
 
         code, err = catalogue.run("publish", *catalogue.merged((5, "a" * 40)))

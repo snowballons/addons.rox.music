@@ -1,0 +1,8 @@
+{
+  "id": "loose",
+  "kind": "renderer",
+  "name": "Loose",
+  "summary": "A test renderer whose manifest asks to run outside rox's sandbox.",
+  "source": "github:rox-fixtures/loose",
+  "versions": [{ "tag": "v1.0.0", "asset": "loose.roxr" }]
+}

@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import kinds
+
 
 class Refused(Exception):
     """A problem an author or a maintainer can act on. The build collects
@@ -111,6 +113,17 @@ def load_entries(root, schema, entries_dir=None):
 
         if path.stem != data["id"]:
             problems.append(f"{path.name}: the file has to be named {data['id']}.json, after its id")
+            continue
+
+        # The kind decides the file, and rox's client drops an entry whose
+        # file is another kind's, so this is refused before any fetch.
+        wrong = [
+            f"{path.name}: versions[{n}].asset: {why}"
+            for n, version in enumerate(data["versions"])
+            if (why := kinds.wrong_asset(data["kind"], version["asset"]))
+        ]
+        if wrong:
+            problems.extend(wrong)
             continue
 
         # The schema's pattern lets these through, and each part becomes a

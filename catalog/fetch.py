@@ -17,6 +17,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from . import kinds
 from .entries import Refused, split_source
 
 TIMEOUT = 60
@@ -128,8 +129,13 @@ def _drop(path):
         pass
 
 
-def fetch(forges, source, tag, asset, cap, into, assets=None):
-    """The asset as a file under `into`, refused past `cap` bytes."""
+def fetch(forges, source, tag, asset, kind, cap, into, assets=None):
+    """The asset as a file under `into`, refused past `cap` bytes, or
+    before anything is asked for when it isn't a `kind`'s file."""
+    wrong = kinds.wrong_asset(kind, asset)
+    if wrong:
+        raise Refused(f"{source} {tag}: {wrong}")
+
     url = asset_url(forges, source, tag, asset)
     into.mkdir(parents=True, exist_ok=True)
     out = into / asset

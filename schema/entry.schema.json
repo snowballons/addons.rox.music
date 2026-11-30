@@ -13,12 +13,12 @@
     "id": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-      "description": "Lowercase letters, digits and hyphens, at most 64, starting with a letter or digit. The file is entries/<id>.json. For a plugin or a renderer it is the id in its plugin.json. An id is never given to another package, even after removal."
+      "description": "Lowercase letters, digits and hyphens, at most 64, starting with a letter or digit. The file is entries/<id>.json. For a renderer it is the id in its renderer.json, and for a plugin the id in its plugin.json. An id is never given to another package, even after removal."
     },
     "kind": {
       "type": "string",
       "enum": ["workspace", "renderer", "plugin", "object"],
-      "description": "Which tab it lists under. A .roxp whose manifest declares a renderer is a renderer; any other .roxp is a plugin. A workspace is a .roxw and an object a .roxo."
+      "description": "Which tab it lists under, and the file every version's asset has to be: a workspace is a .roxw, a renderer a .roxr, a plugin a .roxp and an object a .roxo."
     },
     "name": {
       "type": "string",
@@ -69,8 +69,8 @@
           },
           "asset": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,127}\\.(roxp|roxw|roxo)$",
-            "description": "The file attached to that release: a .roxp, .roxw or .roxo."
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,127}\\.(roxw|roxr|roxp|roxo)$",
+            "description": "The file attached to that release, under its kind's extension: .roxw, .roxr, .roxp or .roxo."
           },
           "notes": {
             "type": "string",

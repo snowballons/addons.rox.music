@@ -15,10 +15,10 @@
     }
   },
   "rox": {
-    "version": "2.0.0",
-    "url": "https://github.com/zealsprince/rox/releases/download/v2.0.0/rox-v2.0.0-linux-x86_64.tar.gz",
+    "version": "",
+    "url": "",
     "sha256": "",
-    "binary": "rox-v2.0.0-linux-x86_64/rox"
+    "binary": ""
   },
   "policy": {
     "require_author": true,

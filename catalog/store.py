@@ -21,9 +21,8 @@ import re
 import shutil
 from pathlib import Path
 
+from . import kinds
 from .entries import Refused
-
-EXT = {"workspace": "roxw", "object": "roxo", "renderer": "roxp", "plugin": "roxp"}
 
 
 def sha256_of(path):
@@ -38,7 +37,7 @@ def file_name(package_id, version, sha256, kind):
     """`<id>-<version>-<first 12 of the hash>.<ext>`, every part a plain
     path component rox accepts."""
     slug = re.sub(r"[^A-Za-z0-9._-]+", "-", version).strip("-.")[:32] or "v"
-    return f"{package_id}-{slug}-{sha256[:12]}.{EXT[kind]}"
+    return f"{package_id}-{slug}-{sha256[:12]}.{kinds.of(kind).ext}"
 
 
 class Store:
@@ -81,6 +80,11 @@ class Store:
                     )
                 if not (self.root / "reports" / f"{name}.json").is_file():
                     problems.append(f"{package_id} {version['version']}: rox's report for {name} is gone")
+                if kinds.of_file(name) != kinds.of(package["kind"]):
+                    problems.append(
+                        f"{package_id} {version['version']}: {name} isn't a .{kinds.of(package['kind']).ext}, "
+                        f"and rox drops a {package['kind']} whose file is another kind's"
+                    )
 
         files = self.root / "files"
         if files.is_dir():
