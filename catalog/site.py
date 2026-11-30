@@ -31,10 +31,12 @@ def build_site(config, entries, store, out):
 
     index, listing, stamps = [], [], []
 
-    for package_id, entry in sorted(entries.items()):
-        locked = store.packages.get(package_id)
+    for name, entry in sorted(entries.items()):
+        locked = store.packages.get(name)
         if not locked:
             continue
+
+        kind, package_id = entry.kind, entry.id
 
         versions = locked["versions"]
         latest = versions[0]
@@ -45,10 +47,10 @@ def build_site(config, entries, store, out):
             shutil.copyfile(store.path(version["file"]), v1 / "files" / version["file"])
             stamps.append(version["published"])
 
-        previews = copy_previews(store, package_id, latest["sha256"], report, v1)
+        previews = copy_previews(store, kind, package_id, latest["sha256"], report, v1)
         summary = {
             "id": package_id,
-            "kind": entry.kind,
+            "kind": kind,
             "name": entry.data["name"],
             "author": report.get("author", ""),
             "summary": entry.data["summary"],
@@ -92,7 +94,8 @@ def build_site(config, entries, store, out):
                 for version in versions
             ],
         }
-        write_json(v1 / "packages" / f"{package_id}.json", record)
+        (v1 / "packages" / kind).mkdir(exist_ok=True)
+        write_json(v1 / "packages" / kind / f"{package_id}.json", record)
         listing.append((summary, record, repository_url(config.forges, locked["source"]), report))
 
     generated = max(stamps) if stamps else "1970-01-01T00:00:00Z"
@@ -110,9 +113,9 @@ def write_pages(config, listing, out):
     (out / "index.html").write_text(pages.listing_page(config, listing), encoding="utf-8")
     (out / "404.html").write_text(pages.missing_page(config), encoding="utf-8")
 
-    listed = {summary["id"] for summary, _, _, _ in listing}
+    listed = {kinds.package(summary["kind"], summary["id"]) for summary, _, _, _ in listing}
     for summary, record, repo, report in listing:
-        folder = out / pages.package_path(summary["id"])
+        folder = out / pages.package_path(summary["kind"], summary["id"])
         folder.mkdir(parents=True)
         page = pages.package_page(config, summary, record, repo, report, listed)
         (folder / "index.html").write_text(page, encoding="utf-8")
@@ -148,8 +151,8 @@ def website(report):
     return site if site.startswith("https://") else ""
 
 
-def copy_previews(store, package_id, sha256, report, v1):
-    folder = store.previews_dir(package_id, sha256)
+def copy_previews(store, kind, package_id, sha256, report, v1):
+    folder = store.previews_dir(kind, package_id, sha256)
     out = []
 
     for picture in report.get("previews", []):
@@ -158,7 +161,7 @@ def copy_previews(store, package_id, sha256, report, v1):
         if not plain(leaf) or source.is_symlink() or not source.is_file():
             continue
 
-        rel = f"previews/{package_id}/{sha256[:12]}/{leaf}"
+        rel = f"previews/{kind}/{package_id}/{sha256[:12]}/{leaf}"
         target = v1 / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)

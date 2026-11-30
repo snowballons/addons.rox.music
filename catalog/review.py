@@ -164,7 +164,7 @@ def write_review(config, plan):
 
     for change in plan.changes:
         entry = change.entry
-        name = f"`{entry.id}`"
+        name = f"`{entry.key}`"
 
         if change.moved_from:
             careful.append(f"{name}: its source moves from `{change.moved_from}` to `{entry.source}`")
@@ -224,6 +224,6 @@ def write_review(config, plan):
 
 def write_held(plan):
     lines = ["# Not published", "These versions are on the main branch and weren't published:"]
-    lines += [f"- `{package_id}` `{tag}` `{asset}`: {lit(why)}" for package_id, tag, asset, why in plan.held]
+    lines += [f"- `{name}` `{tag}` `{asset}`: {lit(why)}" for name, tag, asset, why in plan.held]
     lines.append("Each stays unlisted until a pull request that touches its entry is reviewed and merged.")
     return "\n\n".join(lines) + "\n"

@@ -34,6 +34,10 @@ class Entry:
         return self.data["kind"]
 
     @property
+    def key(self):
+        return kinds.package(self.kind, self.id)
+
+    @property
     def source(self):
         return self.data["source"]
 
@@ -72,53 +76,83 @@ def load_removed(root):
         return {}
 
     removed = {}
-    for item in read_json(path):
-        removed[item["id"]] = item
+    for n, item in enumerate(read_json(path)):
+        name = item.get("package") if isinstance(item, dict) else None
+        if kinds.split(name) is None:
+            raise Refused(f"removed.json: item {n} has to name its package as <kind>/<id>, like renderer/someone-glow")
+        removed[name] = item
     return removed
 
 
 def load_entries(root, schema, entries_dir=None):
+    base = Path(entries_dir) if entries_dir else Path(root) / "entries"
     entries, problems = {}, []
 
-    for path in sorted((Path(entries_dir) if entries_dir else Path(root) / "entries").glob("*.json")):
-        # A link could read any file on the build machine.
-        if path.is_symlink() or not path.is_file():
-            problems.append(f"{path.name}: an entry has to be a plain file")
+    for folder in sorted(base.glob("*")):
+        if folder.name not in kinds.KINDS or folder.is_symlink() or not folder.is_dir():
+            problems.append(f"{folder.name}: entries go in a folder named for their kind: {', '.join(kinds.KINDS)}")
             continue
 
-        try:
-            data = read_json(path)
-        except Refused as e:
-            problems.append(str(e))
-            continue
-
-        errors = validate(data, schema)
-        if errors:
-            problems.extend(f"{path.name}: {error}" for error in errors)
-            continue
-
-        if path.stem != data["id"]:
-            problems.append(f"{path.name}: the file has to be named {data['id']}.json, after its id")
-            continue
-
-        wrong = [
-            f"{path.name}: versions[{n}].asset: {why}"
-            for n, version in enumerate(data["versions"])
-            if (why := kinds.wrong_asset(data["kind"], version["asset"]))
-        ]
-        if wrong:
-            problems.extend(wrong)
-            continue
-
-        # The schema allows . and .., and each part becomes a folder name under --assets.
-        named = [data["source"]] + ([data["moved_from"]] if "moved_from" in data else [])
-        if any(part in (".", "..") for source in named for part in split_source(source)[1:]):
-            problems.append(f"{path.name}: an owner or a repository can't be . or ..")
-            continue
-
-        entries[data["id"]] = Entry(path, data)
+        for path in sorted(folder.glob("*.json")):
+            entry, why = load_entry(path, folder.name, schema)
+            if entry:
+                entries[entry.key] = entry
+            problems.extend(why)
 
     return entries, problems
+
+
+def load_entry(path, kind, schema):
+    rel = f"{kind}/{path.name}"
+
+    # A link could read any file on the build machine.
+    if path.is_symlink() or not path.is_file():
+        return None, [f"{rel}: an entry has to be a plain file"]
+
+    try:
+        data = read_json(path)
+    except Refused as e:
+        return None, [str(e)]
+
+    errors = validate(data, schema)
+    if errors:
+        return None, [f"{rel}: {error}" for error in errors]
+
+    # The path is the package's name everywhere else, so an entry can't claim another kind or id.
+    if data["kind"] != kind:
+        return None, [f"{rel}: its kind is {data['kind']}, so it goes in {data['kind']}/; move it there or set kind to {kind}"]
+    if path.stem != data["id"]:
+        return None, [f"{rel}: the file has to be named {data['id']}.json, after its id, or the id set to {path.stem}"]
+
+    wrong = [
+        f"{rel}: versions[{n}].asset: {why}"
+        for n, version in enumerate(data["versions"])
+        if (why := kinds.wrong_asset(data["kind"], version["asset"]))
+    ]
+    if wrong:
+        return None, wrong
+
+    # The schema allows . and .., and each part becomes a folder name under --assets.
+    named = [data["source"]] + ([data["moved_from"]] if "moved_from" in data else [])
+    if any(part in (".", "..") for source in named for part in split_source(source)[1:]):
+        return None, [f"{rel}: an owner or a repository can't be . or .."]
+
+    return Entry(path, data), []
+
+
+def author_of(source):
+    _, owner, _ = split_source(source)
+    return re.sub(r"[^a-z0-9]", "-", owner.lower())
+
+
+def unauthored(entry):
+    prefix = author_of(entry.source) + "-"
+    if entry.id.startswith(prefix) and len(entry.id) > len(prefix):
+        return None
+    return (
+        f"a new id starts with its author: this one has to start with {prefix} (the owner of {entry.source}, "
+        "lowercased, with anything but a-z and 0-9 made a hyphen), then a name"
+    )
 
 
 def validate(value, schema, where=""):

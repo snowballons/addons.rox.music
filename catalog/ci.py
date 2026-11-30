@@ -5,14 +5,14 @@ import subprocess
 import tarfile
 from pathlib import Path
 
-from . import rox
+from . import kinds, rox
 from .entries import Refused
 from .fetch import download, forge_hosts
 from .pins import key
 from .store import Store, sha256_of
 
 ROX_MAX = 512 << 20
-ENTRY_NAME = re.compile(r"^entries/[a-z0-9][a-z0-9-]{0,63}\.json$")
+ENTRY_NAME = re.compile(rf"^entries/({'|'.join(kinds.KINDS)})/[a-z0-9][a-z0-9-]{{0,63}}\.json$")
 ENTRY_MAX = 1 << 20
 
 
@@ -56,35 +56,39 @@ def adopt(current, proposed, pins=None):
     before, after = Store(current), Store(proposed)
 
     problems = after.verify()
-    for package_id, package in before.packages.items():
-        theirs = after.packages.get(package_id)
+    for name, package in before.packages.items():
+        theirs = after.packages.get(name)
         if theirs is None:
-            problems.append(f"{package_id}: the proposed lock drops a published package")
+            problems.append(f"{name}: the proposed lock drops a published package")
             continue
         if theirs["kind"] != package["kind"]:
-            problems.append(f"{package_id}: the proposed lock changes its kind")
+            problems.append(f"{name}: the proposed lock changes its kind")
         if theirs["versions"][-len(package["versions"]):] != package["versions"]:
-            problems.append(f"{package_id}: the proposed lock changes a published version")
+            problems.append(f"{name}: the proposed lock changes a published version")
 
     added = []
-    for package_id, package in after.packages.items():
-        known = {v["file"] for v in before.packages.get(package_id, {}).get("versions", [])}
+    for name, package in after.packages.items():
+        if kinds.split(name) is None:
+            continue
+        kind, package_id = kinds.split(name)
+
+        known = {v["file"] for v in before.packages.get(name, {}).get("versions", [])}
         for version in package["versions"]:
             if version["file"] in known:
                 continue
-            added.append((package_id, package, version))
+            added.append((kind, package_id, version))
 
             if pins is not None:
-                pin = pins.get(key({"id": package_id, "source": package["source"], **version}))
+                pin = pins.get(key({"kind": kind, "id": package_id, "source": package["source"], **version}))
                 if pin is None or pin["sha256"] != version["sha256"]:
-                    problems.append(f"{package_id} {version['tag']}: no review pinned the file the proposal publishes")
+                    problems.append(f"{name} {version['tag']}: no review pinned the file the proposal publishes")
 
     if problems:
         raise Refused("; ".join(problems))
 
-    for package_id, _, version in added:
+    for kind, package_id, version in added:
         paths = [Path("files") / version["file"], Path("reports") / f"{version['file']}.json"]
-        pictures = Path(proposed) / "previews" / package_id / version["sha256"][:12]
+        pictures = Path(proposed) / "previews" / kind / package_id / version["sha256"][:12]
         if pictures.is_dir():
             paths += [p.relative_to(proposed) for p in sorted(pictures.iterdir())]
 
@@ -115,7 +119,7 @@ def export_entries(repo, rev, into):
     into.mkdir(parents=True, exist_ok=True)
 
     listing = subprocess.run(
-        ["git", "-C", str(repo), "ls-tree", "-z", "-l", rev, "entries/"],
+        ["git", "-C", str(repo), "ls-tree", "-r", "-z", "-l", rev, "entries/"],
         capture_output=True, check=True,
     ).stdout.decode("utf-8", "replace")
 
@@ -128,7 +132,9 @@ def export_entries(repo, rev, into):
             continue
 
         blob = subprocess.run(["git", "-C", str(repo), "cat-file", "blob", obj], capture_output=True, check=True)
-        (into / path.removeprefix("entries/")).write_bytes(blob.stdout)
+        out = into / path.removeprefix("entries/")
+        out.parent.mkdir(exist_ok=True)
+        out.write_bytes(blob.stdout)
 
     return skipped
 

@@ -1,5 +1,5 @@
 {
-  "id": "asker",
+  "id": "rox-fixtures-asker",
   "kind": "renderer",
   "name": "Asker",
   "summary": "A test renderer that asks for the network and the Music folder.",

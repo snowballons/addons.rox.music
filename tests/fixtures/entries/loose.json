@@ -1,5 +1,5 @@
 {
-  "id": "loose",
+  "id": "rox-fixtures-loose",
   "kind": "renderer",
   "name": "Loose",
   "summary": "A test renderer whose manifest asks to run outside rox's sandbox.",

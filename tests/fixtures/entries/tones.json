@@ -1,5 +1,5 @@
 {
-  "id": "tones",
+  "id": "rox-fixtures-tones",
   "kind": "plugin",
   "name": "Tones",
   "summary": "Sine tones and chords made on the fly, to try a source plugin with.",

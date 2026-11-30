@@ -28,7 +28,7 @@ def hostile(entries):
                 if allowed_breaks and char == "\n":
                     continue
                 if unicodedata.category(char) in ("Cc", "Cf", "Zl", "Zp"):
-                    problems.append(f"{entry.id}: {field} holds the character U+{ord(char):04X}, which can hide or reorder text")
+                    problems.append(f"{entry.key}: {field} holds the character U+{ord(char):04X}, which can hide or reorder text")
                     break
     return problems
 
@@ -47,7 +47,7 @@ def publish(plan, store, stamp):
     for change in plan.changes:
         entry = change.entry
         if change.moved_from:
-            store.set_source(entry.id, entry.source)
+            store.set_source(entry.key, entry.source)
 
         for added in reversed(change.new):
             record = {
@@ -60,10 +60,10 @@ def publish(plan, store, stamp):
                 "min_rox": added.min_rox,
                 "published": stamp,
             }
-            store.add(entry.id, entry.kind, entry.source, record, added.path, added.report, added.previews)
+            store.add(entry.kind, entry.id, entry.source, record, added.path, added.report, added.previews)
 
-        if entry.id in store.packages:
-            store.packages[entry.id]["allow_unconfined"] = bool(entry.data.get("allow_unconfined"))
+        if entry.key in store.packages:
+            store.packages[entry.key]["allow_unconfined"] = bool(entry.data.get("allow_unconfined"))
 
     store.save()
 

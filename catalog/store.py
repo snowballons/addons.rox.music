@@ -39,31 +39,36 @@ class Store:
     def report(self, name):
         return json.loads((self.root / "reports" / f"{name}.json").read_text(encoding="utf-8"))
 
-    def previews_dir(self, package_id, sha256):
-        return self.root / "previews" / package_id / sha256[:12]
+    def previews_dir(self, kind, package_id, sha256):
+        return self.root / "previews" / kind / package_id / sha256[:12]
 
     def verify(self):
         problems = []
         named = set()
 
-        for package_id, package in self.packages.items():
+        for name, package in self.packages.items():
+            # Pins, adopt and the site trust the key's kind, so it has to be the kind recorded inside.
+            if kinds.split(name) is None or kinds.split(name)[0] != package["kind"]:
+                problems.append(f"{name}: the lock files a {package['kind']} under this name, which isn't <kind>/<id> for it")
+                continue
+
             for version in package["versions"]:
-                name = version["file"]
-                named.add(name)
-                path = self.path(name)
+                file = version["file"]
+                named.add(file)
+                path = self.path(file)
 
                 if not path.is_file():
-                    problems.append(f"{package_id} {version['version']}: the published file {name} is gone")
+                    problems.append(f"{name} {version['version']}: the published file {file} is gone")
                     continue
                 if path.stat().st_size != version["bytes"] or sha256_of(path) != version["sha256"]:
                     problems.append(
-                        f"{package_id} {version['version']}: the published file {name} changed after it was published"
+                        f"{name} {version['version']}: the published file {file} changed after it was published"
                     )
-                if not (self.root / "reports" / f"{name}.json").is_file():
-                    problems.append(f"{package_id} {version['version']}: rox's report for {name} is gone")
-                if kinds.of_file(name) != kinds.of(package["kind"]):
+                if not (self.root / "reports" / f"{file}.json").is_file():
+                    problems.append(f"{name} {version['version']}: rox's report for {file} is gone")
+                if kinds.of_file(file) != kinds.of(package["kind"]):
                     problems.append(
-                        f"{package_id} {version['version']}: {name} isn't a .{kinds.of(package['kind']).ext}, "
+                        f"{name} {version['version']}: {file} isn't a .{kinds.of(package['kind']).ext}, "
                         f"and rox drops a {package['kind']} whose file is another kind's"
                     )
 
@@ -75,10 +80,11 @@ class Store:
 
         return problems
 
-    def add(self, package_id, kind, source, version, source_file, report, previews):
+    def add(self, kind, package_id, source, version, source_file, report, previews):
+        name = kinds.package(kind, package_id)
         target = self.path(version["file"])
         if target.exists():
-            raise Refused(f"{package_id}: {version['file']} is already published; a published file never changes")
+            raise Refused(f"{name}: {version['file']} is already published; a published file never changes")
 
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source_file, target)
@@ -88,16 +94,16 @@ class Store:
         (reports / f"{version['file']}.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
         if previews is not None and previews.is_dir():
-            into = self.previews_dir(package_id, version["sha256"])
+            into = self.previews_dir(kind, package_id, version["sha256"])
             if not into.exists():
                 shutil.copytree(previews, into)
 
-        package = self.packages.setdefault(package_id, {"kind": kind, "source": source, "versions": []})
+        package = self.packages.setdefault(name, {"kind": kind, "source": source, "versions": []})
         package["source"] = source
         package["versions"].insert(0, version)
 
-    def set_source(self, package_id, source):
-        self.packages[package_id]["source"] = source
+    def set_source(self, name, source):
+        self.packages[name]["source"] = source
 
     def save(self):
         self.root.mkdir(parents=True, exist_ok=True)

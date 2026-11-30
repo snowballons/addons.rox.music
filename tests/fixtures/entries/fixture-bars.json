@@ -1,5 +1,5 @@
 {
-  "id": "bars",
+  "id": "rox-fixtures-bars",
   "kind": "renderer",
   "name": "Bars",
   "summary": "A bar for each signal over the music's spectrum.",

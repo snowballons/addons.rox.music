@@ -5,17 +5,17 @@ The catalogue rox's Catalog window installs from: workspaces, renderers, plugins
 ## Getting a package listed
 
 1. Attach the package's file (`.roxw`, `.roxr`, `.roxp` or `.roxo`) to a release in your repository.
-2. Add `entries/<id>.json` naming that release:
+2. Add `entries/<kind>/<id>.json` naming that release:
 
    ```json
    {
-     "$schema": "../schema/entry.schema.json",
-     "id": "aurora",
+     "$schema": "../../schema/entry.schema.json",
+     "id": "someone-aurora",
      "kind": "workspace",
      "name": "Aurora",
      "summary": "One line about it.",
      "source": "github:someone/aurora",
-     "versions": [{ "tag": "v1.0.0", "asset": "Aurora.roxw" }]
+     "versions": [{ "tag": "v1.0.0", "asset": "someone-aurora.roxw" }]
    }
    ```
 

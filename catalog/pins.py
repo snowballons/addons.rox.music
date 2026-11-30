@@ -8,11 +8,11 @@ from .review import lit
 from .store import sha256_of
 
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
-FIELDS = ("id", "source", "tag", "asset")
+FIELDS = ("kind", "id", "source", "tag", "asset")
 
 
-def key_of(package_id, source, tag, asset):
-    return (package_id, source, tag, asset)
+def key_of(kind, package_id, source, tag, asset):
+    return (kind, package_id, source, tag, asset)
 
 
 def key(version):
@@ -23,11 +23,11 @@ def fetch_new(config, entries, removed, store, scratch, assets=None):
     # The check ran the pull request's code, so what it says it fetched isn't trusted:
     # fetch again here, running nothing.
     found, problems = [], []
-    for package_id, entry in sorted(entries.items()):
-        if package_id in removed:
+    for name, entry in sorted(entries.items()):
+        if name in removed:
             continue
 
-        locked = store.packages.get(package_id)
+        locked = store.packages.get(name)
         published = {version["tag"] for version in locked["versions"]} if locked else set()
         for version in entry.versions:
             if version["tag"] in published:
@@ -36,13 +36,13 @@ def fetch_new(config, entries, removed, store, scratch, assets=None):
             tag, asset = version["tag"], version["asset"]
             try:
                 path = fetch(config.forges, entry.source, tag, asset, entry.kind,
-                             config.policy["max_bytes"][entry.kind], Path(scratch) / package_id / tag, assets)
+                             config.policy["max_bytes"][entry.kind], Path(scratch) / entry.kind / entry.id / tag, assets)
             except Refused as e:
-                problems.append(f"{package_id} {tag}: {e}")
+                problems.append(f"{name} {tag}: {e}")
                 continue
 
             found.append({
-                "id": package_id, "source": entry.source, "tag": tag, "asset": asset,
+                "kind": entry.kind, "id": entry.id, "source": entry.source, "tag": tag, "asset": asset,
                 "bytes": path.stat().st_size, "sha256": sha256_of(path),
             })
 
@@ -74,9 +74,9 @@ def compare(fetched, claimed):
     for item in fetched:
         seen = theirs.get(key(item))
         if seen is None:
-            lines.append(f"{item['id']} {item['tag']}: the check didn't report fetching it")
+            lines.append(f"{item['kind']}/{item['id']} {item['tag']}: the check didn't report fetching it")
         elif seen != item["sha256"]:
-            lines.append(f"{item['id']} {item['tag']}: the check fetched sha256 {seen}, and this fetch got {item['sha256']}")
+            lines.append(f"{item['kind']}/{item['id']} {item['tag']}: the check fetched sha256 {seen}, and this fetch got {item['sha256']}")
     return lines
 
 
@@ -126,7 +126,7 @@ def header(written, mismatches, problems, outside):
     if written:
         blocks.append("**Pinned for publishing.** The base repository fetched these files itself, and they're the ones the check below reviewed. Publishing takes them byte for byte:")
         blocks.append("\n".join(
-            f"- `{v['id']}` `{v['tag']}` `{v['asset']}`: sha256 `{v['sha256']}`, {v['bytes']:,} bytes"
+            f"- `{v['kind']}/{v['id']}` `{v['tag']}` `{v['asset']}`: sha256 `{v['sha256']}`, {v['bytes']:,} bytes"
             for v in written["versions"]
         ))
     elif mismatches:

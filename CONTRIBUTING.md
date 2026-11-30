@@ -4,11 +4,11 @@ The build and the site are MIT licensed. Being listed changes nothing about a pa
 
 ## The entry
 
-An entry is `entries/<id>.json`, checked against [`schema/entry.schema.json`](schema/entry.schema.json). The author, licence, description, website, version string and previews come from the package itself.
+An entry is `entries/<kind>/<id>.json`, checked against [`schema/entry.schema.json`](schema/entry.schema.json). The author, licence, description, website, version string and previews come from the package itself.
 
 | Field | Required | What it is |
 |---|---|---|
-| `id` | yes | Lowercase letters, digits and hyphens, up to 64. A renderer's or plugin's matches its manifest |
+| `id` | yes | Lowercase letters, digits and hyphens, up to 64, unique within its kind. A new id starts with its `source`'s owner, lowercased with anything but a-z and 0-9 made a hyphen, then `-` and a name: `someone-aurora`. A renderer's or plugin's matches its manifest |
 | `kind` | yes | `workspace`, `renderer`, `plugin` or `object` |
 | `name` | yes | Shown in the listing, up to 64 characters |
 | `summary` | yes | One line, up to 140 characters |
@@ -36,7 +36,7 @@ The listing shows the package's own version string, or the tag minus a leading `
 
 Limits are the `policy` defaults in `catalog.json`.
 
-- The schema rejects it, or it isn't a plain file named `<id>.json`.
+- The schema rejects it, or it isn't a plain file at `entries/<kind>/<id>.json` for its own kind and id.
 - An asset's extension isn't its kind's.
 - `source` names a forge `catalog.json` doesn't list, or an owner or repository of `.` or `..`.
 - The asset can't be fetched.
@@ -46,11 +46,11 @@ Limits are the `policy` defaults in `catalog.json`.
 - rox would skip one of its previews, or it has more than 6.
 - The file is over 50 MiB (20 MiB for an object), or all listed files come to over 900 MiB.
 - `name`, `summary`, `homepage`, `moved_from` or `notes` holds a control, format or separator character. Line breaks are fine in `notes`.
-- The package's `requires` holds something that isn't a plain id.
+- The package's `requires` holds something that isn't a `<kind>/<id>`.
 - It runs outside rox's sandbox and the entry doesn't set `allow_unconfined`.
 - A native build is missing for `linux-x86_64`, missing from the package, or has another platform's header.
 - It has a `python3` script and ships `bin/python3`, `bin/python` or `bin/py`, with or without `.exe`.
-- Its id is in `removed.json`, a tag is listed twice, or a version string is already listed.
+- Its `<kind>/<id>` is in `removed.json`, a tag is listed twice, or a version string is already listed.
 
 ## Updates
 
@@ -60,11 +60,11 @@ To move repositories, change `source` and set `moved_from` to the old one, in a 
 
 ## Removal
 
-Delete the entry and add `{"id": "<id>", "removed": "<date>", "reason": "<why>"}` to `removed.json`. The id is never given out again. Its files stay on the `published` branch.
+Delete the entry and add `{"package": "<kind>/<id>", "removed": "<date>", "reason": "<why>"}` to `removed.json`. The id is never given out again in that kind. Its files stay on the `published` branch.
 
 ## pending/
 
-Entries whose release isn't out yet. The build never reads them. The unit tests check each against the schema and that its id is free. Once the release exists, `git mv` it into `entries/`.
+Entries whose release isn't out yet. The build never reads them. The unit tests check each against the schema and that its id is free. Once the release exists, `git mv` it into `entries/<kind>/`.
 
 ## Reviewing a pull request
 

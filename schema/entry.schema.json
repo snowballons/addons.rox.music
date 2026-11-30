@@ -11,7 +11,7 @@
     "id": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
-      "description": "Lowercase letters, digits and hyphens, at most 64, starting with a letter or digit."
+      "description": "Lowercase letters, digits and hyphens, at most 64, starting with a letter or digit. Unique within its kind. A new id starts with its source's owner, lowercased with anything but a-z and 0-9 made a hyphen, then a hyphen and a name: someone-aurora."
     },
     "kind": {
       "type": "string",

@@ -1,12 +1,12 @@
 {
-  "$schema": "../schema/entry.schema.json",
-  "id": "rox-three-bubbles",
+  "$schema": "../../schema/entry.schema.json",
+  "id": "zealsprince-three-bubbles",
   "kind": "renderer",
   "name": "Three Bubbles",
   "summary": "A row of glass bubbles, each swelling with its own slice of the spectrum, under a sky drawn from it in a shader.",
   "tags": ["three", "example", "bubbles"],
   "source": "github:zealsprince/roxr-three",
   "versions": [
-    { "tag": "v0.1.0", "asset": "rox-three-bubbles.roxr" }
+    { "tag": "v0.1.0", "asset": "zealsprince-three-bubbles.roxr" }
   ]
 }

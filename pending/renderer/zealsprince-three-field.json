@@ -1,12 +1,12 @@
 {
-  "$schema": "../schema/entry.schema.json",
-  "id": "rox-three-field",
+  "$schema": "../../schema/entry.schema.json",
+  "id": "zealsprince-three-field",
   "kind": "renderer",
   "name": "Three Field",
   "summary": "The music's spectrum as a landscape of 40,000 columns, coloured from the cover. A click sends a ring across it.",
   "tags": ["three", "example", "spectrum"],
   "source": "github:zealsprince/roxr-three",
   "versions": [
-    { "tag": "v0.1.0", "asset": "rox-three-field.roxr" }
+    { "tag": "v0.1.0", "asset": "zealsprince-three-field.roxr" }
   ]
 }

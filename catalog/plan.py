@@ -3,14 +3,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import kinds, native, rox
-from .entries import Refused
+from .entries import Refused, unauthored
 from .fetch import fetch
 from .pins import key_of
 from .review import lit
 from .store import file_name, sha256_of
-
-SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
-
 
 @dataclass
 class NewVersion:
@@ -58,26 +55,27 @@ def make_plan(config, entries, removed, store, rox_path, scratch, assets=None, r
     changes, fetched, held = [], [], []
     policy = config.policy
 
-    for package_id in entries:
-        if package_id in removed:
-            problems.append(f"{package_id}: the id was used by a package that was removed, and ids aren't reused")
+    for name in entries:
+        if name in removed:
+            problems.append(f"{name}: the id was used by a {name.split('/')[0]} that was removed, and ids aren't reused")
 
-    gone = [package_id for package_id in store.packages if package_id not in entries]
-    for package_id in gone:
-        if package_id not in removed:
+    gone = [name for name in store.packages if name not in entries]
+    for name in gone:
+        if name not in removed:
             problems.append(
-                f"{package_id}: taking an entry out needs a line for it in removed.json, so its id is never reused"
+                f"{name}: taking an entry out needs a line for it in removed.json, so its id is never reused"
             )
 
-    for package_id, entry in sorted(entries.items()):
-        if package_id in removed:
+    for name, entry in sorted(entries.items()):
+        if name in removed:
             continue
 
-        context = Context(config, store, rox_path, scratch / package_id, assets, pins, problems, fetched, held)
+        scratch_for = scratch / entry.kind / entry.id
+        context = Context(config, store, rox_path, scratch_for, assets, pins, problems, fetched, held)
         try:
             change = plan_entry(context, entry, recheck)
         except Refused as e:
-            problems.append(f"{package_id}: {e}")
+            problems.append(f"{name}: {e}")
             continue
         if change is None:
             continue
@@ -93,7 +91,7 @@ def make_plan(config, entries, removed, store, rox_path, scratch, assets=None, r
                     )
 
     problems.extend(site_budget(policy, entries, store, changes))
-    return Plan(changes, problems, removed=[i for i in gone if i in removed], fetched=fetched, held=held)
+    return Plan(changes, problems, removed=[name for name in gone if name in removed], fetched=fetched, held=held)
 
 
 @dataclass
@@ -111,13 +109,14 @@ class Context:
 
 def plan_entry(context, entry, recheck):
     store = context.store
-    locked = store.packages.get(entry.id)
+    locked = store.packages.get(entry.key)
     published = {version["tag"]: version for version in locked["versions"]} if locked else {}
     change = Change(entry=entry, first=locked is None)
-    say = lambda text: context.problems.append(f"{entry.id}: {text}")
+    say = lambda text: context.problems.append(f"{entry.key}: {text}")
 
-    if locked and locked["kind"] != entry.kind:
-        say(f"it was published as a {locked['kind']}, and a kind doesn't change")
+    # Only a first listing is held to the author rule, so a published id keeps its name when its source moves.
+    if locked is None and (why := unauthored(entry)):
+        say(why)
         return None
 
     moved = locked is not None and locked["source"] != entry.source
@@ -162,13 +161,13 @@ def plan_entry(context, entry, recheck):
     holding = None
     for version in reversed(new):
         if holding:
-            context.held.append((entry.id, version["tag"], version["asset"], f"an older new version, {holding}, is held"))
+            context.held.append((entry.key, version["tag"], version["asset"], f"an older new version, {holding}, is held"))
             continue
 
         added = check_version(context, entry, version, previous_file, say)
         if isinstance(added, str):
             holding = version["tag"]
-            context.held.append((entry.id, version["tag"], version["asset"], added))
+            context.held.append((entry.key, version["tag"], version["asset"], added))
             continue
         if added is None:
             continue
@@ -218,13 +217,13 @@ def check_version(context, entry, version, previous_file, say):
                  context.assets)
     digest = sha256_of(path)
     context.fetched.append({
-        "id": entry.id, "source": entry.source, "tag": tag, "asset": asset,
+        "kind": entry.kind, "id": entry.id, "source": entry.source, "tag": tag, "asset": asset,
         "bytes": path.stat().st_size, "sha256": digest,
     })
 
     # Held to the review's pin before rox reads the file.
     if context.pins is not None:
-        pin = context.pins.get(key_of(entry.id, entry.source, tag, asset))
+        pin = context.pins.get(key_of(entry.kind, entry.id, entry.source, tag, asset))
         if pin is None:
             return "no review pinned it; it's published after a pull request's review pins it"
         if pin["sha256"] != digest:
@@ -272,8 +271,8 @@ def check_version(context, entry, version, previous_file, say):
         refuse(f"it carries more than {policy['max_previews']} previews")
 
     for need in report.get("requires", []):
-        if not isinstance(need, str) or not SLUG.match(need):
-            refuse("it requires something that isn't a plain id, and rox would drop it from the Catalog")
+        if kinds.split(need) is None:
+            refuse("it requires something that isn't a <kind>/<id>, and rox would drop it from the Catalog")
             break
 
     if runs_unconfined(report):
@@ -306,8 +305,8 @@ def runs_unconfined(report):
 
 def site_budget(policy, entries, store, changes):
     total = 0
-    for package_id, package in store.packages.items():
-        if package_id in entries:
+    for name, package in store.packages.items():
+        if name in entries:
             total += sum(version["bytes"] for version in package["versions"])
     for change in changes:
         total += sum(added.report["bytes"] for added in change.new)

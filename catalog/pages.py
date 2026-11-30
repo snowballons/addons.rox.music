@@ -43,8 +43,12 @@ POLICY = (
 e = html.escape
 
 
-def package_path(package_id):
-    return f"p/{package_id}/"
+def package_path(kind, package_id):
+    return f"p/{kind}/{package_id}/"
+
+
+def install_link(kind, package_id):
+    return f"rox://install/{kind}/{package_id}"
 
 
 # ── The frame ──
@@ -128,7 +132,7 @@ def listing_page(config, listing):
 <section id="add"><h2>Getting something in</h2>
 <ol>
 <li>Attach the package's file to a release in your own repository: {files_words()}.</li>
-<li>Add <code>entries/&lt;id&gt;.json</code> naming that release, in a pull request to <a href="{repo}">the catalogue's repository</a>.</li>
+<li>Add <code>entries/&lt;kind&gt;/&lt;id&gt;.json</code> naming that release, in a pull request to <a href="{repo}">the catalogue's repository</a>.</li>
 <li>A maintainer reviews the check's report and merges it.</li>
 </ol>
 <p>The rules are in CONTRIBUTING.md in the repository.</p>
@@ -139,8 +143,8 @@ def listing_page(config, listing):
 
 
 def card(summary, record, repo, report):
-    package_id = summary["id"]
-    page = e(package_path(package_id))
+    package_id, kind = summary["id"], summary["kind"]
+    page = e(package_path(kind, package_id))
     preview = summary.get("preview")
     picture = f'<img src="v1/{e(preview)}" alt="" loading="lazy">' if preview else '<div class="none"></div>'
     mark = f'<span class="mark">{MARK}</span>' if summary.get("sandbox") == "unconfined" else ""
@@ -151,7 +155,7 @@ def card(summary, record, repo, report):
     detail = "".join(f'<div class="meta">{e(line)}</div>' for line in details)
 
     links = [
-        f'<a href="rox://install/{e(package_id)}">Install</a>',
+        f'<a href="{e(install_link(kind, package_id))}">Install</a>',
         f'<a href="{page}">Details</a>',
         f'<a href="{e(repo)}">Source</a>',
     ]
@@ -162,7 +166,7 @@ def card(summary, record, repo, report):
     text = e(" ".join(words).lower())
 
     return (
-        f'<article class="card" id="{e(package_id)}" data-kind="{e(summary["kind"])}" data-text="{text}">'
+        f'<article class="card" id="{e(kind)}-{e(package_id)}" data-kind="{e(kind)}" data-text="{text}">'
         f'<a class="shot" href="{page}" tabindex="-1" aria-hidden="true">{picture}</a><div class="body">'
         f'<h3><a href="{page}">{e(summary["name"])}</a></h3><div class="meta">{e(byline(summary))}</div>{mark}'
         f'<p>{e(summary["summary"])}</p>{detail}<div class="links">{"".join(links)}</div></div></article>'
@@ -183,8 +187,8 @@ def byline(summary):
 
 # ── A package's page ──
 
-def package_page(config, summary, record, repo, report, listed_ids):
-    root = "../../"
+def package_page(config, summary, record, repo, report, listed):
+    root = "../../../"
     package_id = summary["id"]
     kind = summary["kind"]
     section = next(label for name, label, _ in KINDS if name == kind)
@@ -208,14 +212,14 @@ def package_page(config, summary, record, repo, report, listed_ids):
         f'<p class="lead">{e(summary["summary"])}</p>',
         f'<p class="tags">{tags}</p>' if tags else "",
         '<p class="actions">'
-        f'<a class="button" href="rox://install/{e(package_id)}">Install in rox</a>'
+        f'<a class="button" href="{e(install_link(kind, package_id))}">Install in rox</a>'
         f'<a href="{root}v1/{e(latest["file"])}" download>Download the file</a>'
         f'<span class="muted">{e(size(latest["bytes"]))}</span></p>',
         f'<p class="muted">Install opens rox\'s Catalog on this package and needs rox {e(latest["min_rox"])} or newer. '
         f'Without rox, <a href="{MAIN_SITE}">get it from rox.music</a>.</p>',
         gallery(record, root),
         prose(record.get("description", "")),
-        reach(report, summary, listed_ids, root),
+        reach(report, summary, listed, root),
         versions(record, root),
         links(record, repo),
     ]
@@ -241,7 +245,7 @@ def prose(text):
     return "".join(f"<p>{e(block)}</p>" for block in blocks if block)
 
 
-def reach(report, summary, listed_ids, root):
+def reach(report, summary, listed, root):
     lines = [e(line) for line in runs_words(report)]
 
     if summary.get("platforms"):
@@ -250,7 +254,8 @@ def reach(report, summary, listed_ids, root):
     needs = summary["latest"].get("requires", [])
     if needs:
         named = [
-            f'<a href="{root}{e(package_path(need))}">{e(need)}</a>' if need in listed_ids else f"<code>{e(need)}</code>"
+            f'<a href="{root}{e(package_path(*kinds.split(need)))}">{e(need)}</a>' if need in listed
+            else f"<code>{e(need)}</code>"
             for need in needs
         ]
         lines.append("Needs " + ", ".join(named) + ". rox says when one is missing and offers to find it.")

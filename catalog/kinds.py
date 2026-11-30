@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 
 
@@ -18,8 +19,20 @@ KINDS = {
 }
 
 
+NAME = re.compile(rf"^({'|'.join(KINDS)})/([a-z0-9][a-z0-9-]{{0,63}})$")
+
+
 def of(name):
     return KINDS[name]
+
+
+def package(kind_name, package_id):
+    return f"{kind_name}/{package_id}"
+
+
+def split(name):
+    found = NAME.match(name) if isinstance(name, str) else None
+    return (found.group(1), found.group(2)) if found else None
 
 
 def of_file(name):

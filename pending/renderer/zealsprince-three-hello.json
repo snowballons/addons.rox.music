@@ -1,12 +1,12 @@
 {
-  "$schema": "../schema/entry.schema.json",
-  "id": "rox-three-hello",
+  "$schema": "../../schema/entry.schema.json",
+  "id": "zealsprince-three-hello",
   "kind": "renderer",
   "name": "Three Hello",
   "summary": "A lit knot that swells with the bass and flashes on the beat, in the theme's colours. The smallest Three.js visual to start from.",
   "tags": ["three", "example"],
   "source": "github:zealsprince/roxr-three",
   "versions": [
-    { "tag": "v0.1.0", "asset": "rox-three-hello.roxr" }
+    { "tag": "v0.1.0", "asset": "zealsprince-three-hello.roxr" }
   ]
 }
