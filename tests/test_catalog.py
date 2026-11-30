@@ -632,6 +632,57 @@ class Build(unittest.TestCase):
         self.assertFalse(report["ok"])
         self.assertTrue(any("asker's asks don't read" in problem for problem in report["problems"]), report)
 
+    def test_every_package_gets_a_page_and_every_link_on_the_site_lands(self):
+        catalogue = Catalogue(self)
+        for name in ("plain", "now-line", "fixture-bars", "tones", "asker"):
+            catalogue.entry(name)
+        self.assertEqual(catalogue.run("publish")[0], 0)
+        self.assertEqual(catalogue.run("site")[0], 0)
+        site = catalogue.dir / "_site"
+
+        for package in catalogue.index()["packages"]:
+            page = (site / "p" / package["id"] / "index.html").read_text()
+            self.assertIn(f'href="rox://install/{package["id"]}"', page)
+            self.assertIn(f'href="../../v1/{package["latest"]["file"]}"', page)
+            self.assertIn(package["latest"]["sha256"], page)
+
+        asker = (site / "p" / "asker" / "index.html").read_text()
+        self.assertIn("Runs in rox&#x27;s sandbox, uses the network, reads your Music folder.", asker)
+
+        pages = sorted(site.rglob("*.html"))
+        self.assertIn(site / "404.html", pages)
+        for path in pages:
+            text = path.read_text()
+            self.assertIn("Content-Security-Policy", text)
+            self.assertNotRegex(text, r"<style|<script(?![^>]*\bsrc=)|\son[a-z]+=|style=")
+
+            for link in re.findall(r'(?:href|src)="([^"]+)"', text):
+                if re.match(r"[a-z][a-z0-9+.-]*:", link):
+                    self.assertRegex(link, r"^(https://|rox://install/[a-z0-9-]+$)", f"{path.name}: {link}")
+                    continue
+                target = link.split("#")[0]
+                if not target:
+                    continue
+                found = site / target.lstrip("/") if target.startswith("/") else path.parent / target
+                found = found / "index.html" if found.is_dir() else found
+                self.assertTrue(found.is_file(), f"{path.relative_to(site)} links to {link}, which isn't in the site")
+
+    def test_text_from_a_package_is_shown_as_text(self):
+        catalogue = Catalogue(self)
+        hostile = '<script>alert(1)</script><img src=x onerror=alert(1)>'
+        manifest = renderer_manifest("loud", {"script": {"path": "r.py", "interpreter": "python3"}}, description=hostile)
+        catalogue.package("loud", manifest, {"r.py": "print()"})
+        code, err = catalogue.run("publish")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(catalogue.run("site")[0], 0)
+
+        record = json.loads((catalogue.dir / "_site" / "v1" / "packages" / "loud.json").read_text())
+        self.assertEqual(record["description"], hostile)
+        page = (catalogue.dir / "_site" / "p" / "loud" / "index.html").read_text()
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", page)
+        self.assertNotIn("<script>alert", page)
+        self.assertNotIn("<img src=x", page)
+
     def test_a_rebuild_gives_the_same_bytes(self):
         catalogue = Catalogue(self)
         catalogue.entry("plain")

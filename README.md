@@ -30,6 +30,7 @@ Requires Python 3.11 or newer and a rox build that has `rox --check` and reads `
 python3 -m catalog check   --rox <rox> --assets <folder> --review build/review.md
 python3 -m catalog publish --rox <rox> --assets <folder>
 python3 -m catalog site
+python3 -m http.server --directory _site
 ROX=<rox> python3 -m unittest tests.test_catalog
 ```
 
