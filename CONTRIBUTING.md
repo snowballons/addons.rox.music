@@ -83,28 +83,40 @@ On a merge, a version is published only when the file fetched then has the hash 
 
 ## The rox pin
 
-Packages are checked with the rox release pinned in `catalog.json`:
+Packages are checked with the rox build pinned in `catalog.json`:
 
 ```json
 "rox": {
   "version": "X.Y.Z",
-  "url": "https://github.com/zealsprince/rox/releases/download/vX.Y.Z/rox-vX.Y.Z-linux-x86_64.tar.gz",
+  "url": "https://github.com/zealsprince/rox/releases/download/vX.Y.Z/rox-X.Y.Z-linux-x86_64.tar.gz",
   "sha256": "<the tarball's sha256>",
-  "binary": "rox-vX.Y.Z-linux-x86_64/rox"
+  "binary": "rox-X.Y.Z-linux-x86_64/rox"
 }
 ```
 
+The release tag starts with `v`. The file names don't.
+
 When rox cuts a release:
 
-1. Its release page on `github.com/zealsprince/rox` has `rox-vX.Y.Z-linux-x86_64.tar.gz`
+1. Its release page on `github.com/zealsprince/rox` has `rox-X.Y.Z-linux-x86_64.tar.gz`
    and `SHA256SUMS.txt`. The hash is the tarball's line in `SHA256SUMS.txt`.
 2. Download the tarball and check that `sha256sum` gives that hash.
 3. Set `version` to `X.Y.Z`, `url` to the tarball's download link, `sha256` to the hash
-   and `binary` to `rox-vX.Y.Z-linux-x86_64/rox`.
+   and `binary` to `rox-X.Y.Z-linux-x86_64/rox`.
 4. When it's the first release that reads `.roxr` files, raise `policy.min_rox` to `X.Y.Z`
    as well. An older rox can't open a renderer this catalogue lists.
 5. Run `python3 -m catalog rox` and open a pull request with the change. Its check runs
    on the new pin.
+
+To pin a commit of rox that has no release:
+
+1. Run the Build rox workflow from the Actions tab with the commit's full sha. It builds the
+   tarball the way rox's release does, runs the unit tests with it, and attaches it with
+   `SHA256SUMS.txt` to a prerelease in this repository tagged `rox-<first 12 of the sha>`.
+2. Paste the `rox` block from the run's summary into `catalog.json`.
+3. Run `python3 -m catalog rox` and open a pull request with the change.
+
+When rox cuts a release, pin it with the steps above.
 
 ## Hosting your own
 
