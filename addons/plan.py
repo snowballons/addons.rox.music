@@ -185,7 +185,9 @@ def plan_entry(context, entry, recheck):
                 f"show; its release tag {lit(added.tag)} appears only here"
             )
 
-    if recheck and locked:
+    # Each published version is a download, so only an entry this change touches is looked at again.
+    touched = bool(new) or bool(change.moved_from) or change.allow_set
+    if recheck and locked and touched:
         for version in locked["versions"]:
             try:
                 again = fetch(context.config.forges, locked["source"], version["tag"], version["asset"], entry.kind,

@@ -16,7 +16,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from addons import ci, kinds, native, pins, rox
+from addons import ci, kinds, native, pins, plan, rox
 from addons.__main__ import hostile, main
 from addons.ci import adopt, export_entries
 from addons.entries import Entry, Refused, author_of, load_entries, load_removed, load_schema, unauthored, validate
@@ -972,16 +972,33 @@ class Build(unittest.TestCase):
 
     def test_a_hash_that_moves_is_flagged_and_not_republished(self):
         addons = Addons(self)
-        addons.entry("fixture-bars")
+        data = addons.entry("fixture-bars")
         addons.run("publish")
         published = addons.lock["packages"][BARS]["versions"][0]
 
         shutil.copy(addons.asset("bars", "v1.1.0", "bars.roxr"), addons.asset("bars", "v1.0.0", "bars.roxr"))
+        data["versions"].insert(0, {"tag": "v1.1.0", "asset": "bars.roxr"})
+        addons.write_entry(data)
 
         code, err = addons.run("check", "--recheck")
         self.assertEqual(code, 0, err)
         self.assertIn("changed after it was published", addons.review)
         self.assertEqual(addons.lock["packages"][BARS]["versions"], [published])
+
+    def test_an_entry_nothing_changed_in_is_not_fetched_again(self):
+        addons = Addons(self)
+        addons.entry("fixture-bars")
+        addons.run("publish")
+
+        fetched = []
+        real = plan.fetch
+        seen = lambda *args, **kw: fetched.append(args[2]) or real(*args, **kw)
+
+        with mock.patch.object(plan, "fetch", side_effect=seen):
+            code, err = addons.run("check", "--recheck")
+
+        self.assertEqual(code, 0, err)
+        self.assertEqual(fetched, [])
 
     def test_a_published_file_rewritten_stops_the_build(self):
         addons = Addons(self)

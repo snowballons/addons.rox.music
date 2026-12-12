@@ -86,7 +86,7 @@ def main(argv=None):
     parser.add_argument("--review", type=Path, help="write the review to this file")
     parser.add_argument("--fetched", type=Path, help="check: write what was fetched, as JSON, to this file")
     parser.add_argument("--out", type=Path, help="the site folder (default: <root>/_site)")
-    parser.add_argument("--recheck", action="store_true", help="fetch published versions again to see if an asset moved")
+    parser.add_argument("--recheck", action="store_true", help="fetch a changed entry's published versions again to see if an asset moved")
     parser.add_argument("--proposed", type=Path, help="adopt: the published folder a check job wrote")
     parser.add_argument("--pins", type=Path, help="the pins folder of the reviews branch")
     parser.add_argument("--merged", type=Path, help="the merged pull requests, as [{number, head}]")
