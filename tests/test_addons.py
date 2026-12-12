@@ -464,6 +464,13 @@ class RoxPin(unittest.TestCase):
 
     def test_no_pinned_release_is_refused_with_what_to_set(self):
         addons = Addons(self)
+
+        # The scratch config starts as a copy of the repository's, which pins a release.
+        path = addons.dir / "addons.json"
+        config = json.loads(path.read_text())
+        config["rox"] = {"version": "", "url": "", "sha256": "", "binary": ""}
+        path.write_text(json.dumps(config))
+
         code, err = addons.run("rox")
         self.assertEqual(code, 1)
         self.assertIn("addons.json pins no rox release", err)
