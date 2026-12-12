@@ -12,9 +12,9 @@ PROBE_TIMEOUT = 60
 # rox has no flag that lists the formats it reads, so the build checks a .roxr of its own first.
 PROBE = {
     "renderer.json": json.dumps({
-        "id": "catalogue-probe", "name": "Probe", "version": "1.0.0", "api": 1,
+        "id": "addons-probe", "name": "Probe", "version": "1.0.0", "api": 1,
         "entry": {"script": {"path": "probe.py", "interpreter": "python3"}},
-        "meta": {"author": "rox catalogue", "license": "MIT"},
+        "meta": {"author": "rox add-ons", "license": "MIT"},
         "capabilities": {"renderer": {"label": "Probe"}},
     }, indent=2).encode(),
     "probe.py": b"pass\n",
@@ -95,7 +95,7 @@ def predates_roxr(rox, scratch):
 def predates(label, why):
     return (
         f"{label} predates .roxr, so it would refuse every renderer. Checking a known-good .roxr it said: {why}. "
-        "catalog.json has to pin a rox release that reads .roxr files; CONTRIBUTING.md says how to move the pin"
+        "addons.json has to pin a rox release that reads .roxr files; CONTRIBUTING.md says how to move the pin"
     )
 
 

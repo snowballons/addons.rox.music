@@ -1,4 +1,4 @@
-"""The site: the v1/ layout rox's client parses (rox-net/src/sources/catalog.rs), and the pages for people."""
+"""The site: the v1/ layout rox's add-ons client in rox-net parses, and the pages for people."""
 
 import json
 import re

@@ -41,18 +41,18 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq libasound2t64 libxcb1 libxkbcommon0 libxkbcommon-x11-0
           # Keep on its own line: inside `echo "$(...)"` a refusal would be swallowed.
-          rox=$(python3 -m catalog rox)
+          rox=$(python3 -m addons rox)
           echo "ROX=$rox" >> "$GITHUB_ENV"
 
       - name: Publish into the checkout
         run: |
-          python3 -m catalog publish --rox "$ROX" --published published \
+          python3 -m addons publish --rox "$ROX" --published published \
             --pins reviews/pins --merged merged.json --held held/held.md
 
       - name: Read the result back through rox
         run: |
-          python3 -m catalog site --published published --out _site
-          "$ROX" --check-catalog _site
+          python3 -m addons site --published published --out _site
+          "$ROX" --check-addons _site
 
       - uses: actions/upload-artifact@v4
         with:
@@ -101,7 +101,7 @@ jobs:
           path: proposed
 
       - name: Take the pinned additions
-        run: python3 -m catalog adopt --published published --proposed proposed --pins reviews/pins --merged merged.json
+        run: python3 -m addons adopt --published published --proposed proposed --pins reviews/pins --merged merged.json
 
       - name: Commit them
         run: |
@@ -117,7 +117,7 @@ jobs:
           git push -q origin published
 
       - name: Build the site
-        run: python3 -m catalog site --published published --out _site --repository "$GITHUB_SERVER_URL/$REPO"
+        run: python3 -m addons site --published published --out _site --repository "$GITHUB_SERVER_URL/$REPO"
 
       - uses: actions/upload-pages-artifact@v3
         with:

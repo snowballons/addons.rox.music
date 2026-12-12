@@ -1,4 +1,4 @@
-# Builds rox from a commit of zealsprince/rox and attaches it to a release in this repository, for catalog.json to pin.
+# Builds rox from a commit of zealsprince/rox and attaches it to a release in this repository, for addons.json to pin.
 # The build and test jobs run rox's code and this repository's, so they can't write. The release job can,
 # and runs nothing it built: it hashes the tarball itself and uploads those bytes.
 name: Build rox
@@ -127,7 +127,7 @@ jobs:
           echo "ROX=$PWD/build/download/rox-$VERSION-linux-x86_64/rox" >> "$GITHUB_ENV"
 
       - name: Unit tests
-        run: python3 -m unittest tests.test_catalog
+        run: python3 -m unittest tests.test_addons
 
   release:
     needs: [build, test]
@@ -160,11 +160,11 @@ jobs:
 
           gh release create "$tag" --repo "$REPO" --target "$GITHUB_SHA" --prerelease \
             --title "rox $VERSION at ${COMMIT::12}" \
-            --notes "rox v$VERSION built from zealsprince/rox@$COMMIT, for catalog.json's rox pin." \
+            --notes "rox v$VERSION built from zealsprince/rox@$COMMIT, for addons.json's rox pin." \
             "$file" SHA256SUMS.txt
 
           {
-            echo "Paste this over the \`rox\` block in \`catalog.json\`:"
+            echo "Paste this over the \`rox\` block in \`addons.json\`:"
             echo
             echo '```json'
             echo '"rox": {'

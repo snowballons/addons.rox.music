@@ -16,13 +16,13 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from catalog import ci, kinds, native, pins, rox
-from catalog.__main__ import hostile, main
-from catalog.ci import adopt, export_entries
-from catalog.entries import Entry, Refused, author_of, load_entries, load_removed, load_schema, unauthored, validate
-from catalog.fetch import check_hop, download
-from catalog.plan import runs_unconfined
-from catalog.review import lit, sandbox_words
+from addons import ci, kinds, native, pins, rox
+from addons.__main__ import hostile, main
+from addons.ci import adopt, export_entries
+from addons.entries import Entry, Refused, author_of, load_entries, load_removed, load_schema, unauthored, validate
+from addons.fetch import check_hop, download
+from addons.plan import runs_unconfined
+from addons.review import lit, sandbox_words
 
 REPO = Path(__file__).resolve().parent.parent
 FIXTURES = REPO / "tests" / "fixtures"
@@ -42,12 +42,12 @@ BARS = f"renderer/{fid('bars')}"
 PLAIN = f"workspace/{fid('plain')}"
 
 
-class Catalogue:
+class Addons:
     def __init__(self, test):
-        self.dir = Path(tempfile.mkdtemp(prefix="rox-catalog-test-"))
+        self.dir = Path(tempfile.mkdtemp(prefix="rox-addons-test-"))
         test.addCleanup(shutil.rmtree, self.dir, True)
 
-        shutil.copy(REPO / "catalog.json", self.dir / "catalog.json")
+        shutil.copy(REPO / "addons.json", self.dir / "addons.json")
         shutil.copytree(REPO / "schema", self.dir / "schema")
         (self.dir / "entries").mkdir()
         (self.dir / "removed.json").write_text("[]\n")
@@ -72,7 +72,7 @@ class Catalogue:
         self.entry_path(*name.split("/")).unlink()
 
     def policy(self, **changes):
-        path = self.dir / "catalog.json"
+        path = self.dir / "addons.json"
         config = json.loads(path.read_text())
         config["policy"].update(changes)
         path.write_text(json.dumps(config))
@@ -226,10 +226,10 @@ class Schema(unittest.TestCase):
         self.assertEqual(exts, [kind.ext for kind in kinds.KINDS.values()])
 
     def test_a_plugin_entry_naming_a_roxr_is_refused_with_what_to_change(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("tones", versions=[{"tag": "v1.0.0", "asset": "tones.roxr"}])
+        addons = Addons(self)
+        addons.entry("tones", versions=[{"tag": "v1.0.0", "asset": "tones.roxr"}])
 
-        entries, problems = load_entries(catalogue.dir, load_schema(REPO))
+        entries, problems = load_entries(addons.dir, load_schema(REPO))
         self.assertEqual(entries, {})
         self.assertEqual(problems, [
             f"plugin/{fid('tones')}.json: versions[0].asset: tones.roxr is a renderer's file (.roxr), and a plugin ships as a .roxp "
@@ -249,33 +249,33 @@ class Schema(unittest.TestCase):
         self.assertEqual([name for name, entry in {**listed, **entries}.items() if unauthored(entry)], [])
 
     def test_the_file_is_named_for_its_id(self):
-        catalogue = Catalogue(self)
-        data = catalogue.entry("plain")
-        catalogue.entry_path("workspace", data["id"]).rename(catalogue.entry_path("workspace", "other"))
+        addons = Addons(self)
+        data = addons.entry("plain")
+        addons.entry_path("workspace", data["id"]).rename(addons.entry_path("workspace", "other"))
 
-        code, err = catalogue.run("site")
+        code, err = addons.run("site")
         self.assertEqual(code, 1)
         self.assertIn(f"workspace/other.json: the file has to be named {data['id']}.json, after its id, or the id set to other", err)
 
     def test_the_folder_is_named_for_its_kind(self):
-        catalogue = Catalogue(self)
-        data = catalogue.entry("plain")
-        (catalogue.dir / "entries" / "renderer").mkdir()
-        catalogue.entry_path("workspace", data["id"]).rename(catalogue.entry_path("renderer", data["id"]))
+        addons = Addons(self)
+        data = addons.entry("plain")
+        (addons.dir / "entries" / "renderer").mkdir()
+        addons.entry_path("workspace", data["id"]).rename(addons.entry_path("renderer", data["id"]))
 
-        code, err = catalogue.run("site")
+        code, err = addons.run("site")
         self.assertEqual(code, 1)
         self.assertIn(
             f"renderer/{data['id']}.json: its kind is workspace, so it goes in workspace/; move it there or set kind to renderer",
             err)
 
     def test_an_entry_outside_a_kind_folder_is_refused(self):
-        catalogue = Catalogue(self)
-        data = catalogue.entry("plain")
-        catalogue.entry_path("workspace", data["id"]).rename(catalogue.dir / "entries" / f"{data['id']}.json")
-        (catalogue.dir / "entries" / "theme").mkdir()
+        addons = Addons(self)
+        data = addons.entry("plain")
+        addons.entry_path("workspace", data["id"]).rename(addons.dir / "entries" / f"{data['id']}.json")
+        (addons.dir / "entries" / "theme").mkdir()
 
-        entries, problems = load_entries(catalogue.dir, load_schema(REPO))
+        entries, problems = load_entries(addons.dir, load_schema(REPO))
         self.assertEqual(entries, {})
         folders = "entries go in a folder named for their kind: workspace, renderer, plugin, object"
         self.assertEqual(problems, [f"{data['id']}.json: {folders}", f"theme: {folders}"])
@@ -290,19 +290,19 @@ class Schema(unittest.TestCase):
         self.assertIn("homepage", problems[1])
 
     def test_a_source_that_climbs_out_is_refused(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("plain", source="github:../..")
+        addons = Addons(self)
+        addons.entry("plain", source="github:../..")
 
-        code, err = catalogue.run("site")
+        code, err = addons.run("site")
         self.assertEqual(code, 1)
         self.assertIn("can't be . or ..", err)
 
     def test_an_entry_that_is_a_link_is_refused(self):
-        catalogue = Catalogue(self)
-        catalogue.entry_path("workspace", fid("plain")).parent.mkdir()
-        catalogue.entry_path("workspace", fid("plain")).symlink_to(FIXTURES / "entries" / "plain.json")
+        addons = Addons(self)
+        addons.entry_path("workspace", fid("plain")).parent.mkdir()
+        addons.entry_path("workspace", fid("plain")).symlink_to(FIXTURES / "entries" / "plain.json")
 
-        code, err = catalogue.run("site")
+        code, err = addons.run("site")
         self.assertEqual(code, 1)
         self.assertIn("has to be a plain file", err)
 
@@ -329,48 +329,48 @@ class Authors(unittest.TestCase):
         ]:
             self.assertIsNotNone(unauthored(self.entry(package_id, source)), package_id)
 
-    def check(self, catalogue):
+    def check(self, addons):
         with mock.patch.object(rox, "predates_roxr", return_value=None), \
                 mock.patch.object(rox, "check", side_effect=AssertionError("nothing gets as far as rox")):
-            return catalogue.run("check")
+            return addons.run("check")
 
     def test_a_new_id_without_its_author_is_refused_with_what_it_has_to_start_with(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("fixture-bars", id="bars")
+        addons = Addons(self)
+        addons.entry("fixture-bars", id="bars")
 
-        code, err = self.check(catalogue)
+        code, err = self.check(addons)
         self.assertEqual(code, 1)
         self.assertIn("renderer/bars: a new id starts with its author: this one has to start with rox-fixtures- "
                       "(the owner of github:rox-fixtures/bars", err)
 
     def test_two_authors_cant_take_each_others_names(self):
-        catalogue = Catalogue(self)
+        addons = Addons(self)
         for owner, other in (("alice", "bob"), ("Bob", "alice")):
-            catalogue.write_entry({
+            addons.write_entry({
                 "id": f"{other.lower()}-glow", "kind": "renderer", "name": "Glow", "summary": "A test package.",
                 "source": f"github:{owner}/glow", "versions": [{"tag": "v1.0.0", "asset": "glow.roxr"}],
             })
 
-        code, err = self.check(catalogue)
+        code, err = self.check(addons)
         self.assertEqual(code, 1)
         self.assertIn("renderer/bob-glow: a new id starts with its author: this one has to start with alice-", err)
         self.assertIn("renderer/alice-glow: a new id starts with its author: this one has to start with bob-", err)
 
     def test_another_author_cant_list_a_published_id_under_another_kind(self):
-        catalogue = Catalogue(self)
-        catalogue.write_entry({
+        addons = Addons(self)
+        addons.write_entry({
             "id": fid("bars"), "kind": "workspace", "name": "Bars", "summary": "A test package.",
             "source": "github:mallory/bars", "versions": [{"tag": "v1.0.0", "asset": "bars.roxw"}],
         })
 
-        code, err = self.check(catalogue)
+        code, err = self.check(addons)
         self.assertEqual(code, 1)
         self.assertIn(f"workspace/{fid('bars')}: a new id starts with its author: this one has to start with mallory-", err)
 
 
 class Keys(unittest.TestCase):
     def test_a_pin_counts_only_for_its_own_kind(self):
-        folder = Path(tempfile.mkdtemp(prefix="rox-catalog-pins-"))
+        folder = Path(tempfile.mkdtemp(prefix="rox-addons-pins-"))
         self.addCleanup(shutil.rmtree, folder, True)
         pinned = {"kind": "renderer", "id": fid("x"), "source": "github:rox-fixtures/x", "tag": "v1", "asset": "x.roxr",
                   "bytes": 1, "sha256": "0" * 64}
@@ -382,24 +382,24 @@ class Keys(unittest.TestCase):
             self.assertNotIn(pins.key_of(kind, fid("x"), "github:rox-fixtures/x", "v1", "x.roxr"), found)
 
     def test_a_lock_entry_filed_under_another_kind_stops_the_build(self):
-        catalogue = Catalogue(self)
-        published = catalogue.dir / "published"
+        addons = Addons(self)
+        published = addons.dir / "published"
         published.mkdir()
         (published / "lock.json").write_text(json.dumps({"packages": {
             f"workspace/{fid('x')}": {"kind": "renderer", "source": "github:rox-fixtures/x", "versions": []},
         }}))
 
-        code, err = catalogue.run("site")
+        code, err = addons.run("site")
         self.assertEqual(code, 1)
         self.assertIn(f"workspace/{fid('x')}: the lock files a renderer under this name", err)
 
     def test_removed_names_a_package_by_kind_and_id(self):
-        catalogue = Catalogue(self)
-        (catalogue.dir / "removed.json").write_text(json.dumps([{"package": BARS, "removed": "2026-11-30"}]))
-        self.assertEqual(set(load_removed(catalogue.dir)), {BARS})
+        addons = Addons(self)
+        (addons.dir / "removed.json").write_text(json.dumps([{"package": BARS, "removed": "2026-11-30"}]))
+        self.assertEqual(set(load_removed(addons.dir)), {BARS})
 
-        (catalogue.dir / "removed.json").write_text(json.dumps([{"id": fid("bars"), "removed": "2026-11-30"}]))
-        code, err = catalogue.run("site")
+        (addons.dir / "removed.json").write_text(json.dumps([{"id": fid("bars"), "removed": "2026-11-30"}]))
+        code, err = addons.run("site")
         self.assertEqual(code, 1)
         self.assertIn("removed.json: item 0 has to name its package as <kind>/<id>", err)
 
@@ -431,8 +431,8 @@ class Markdown(unittest.TestCase):
 
 
 class RoxPin(unittest.TestCase):
-    def old_rox(self, catalogue):
-        path = catalogue.dir / "old-rox"
+    def old_rox(self, addons):
+        path = addons.dir / "old-rox"
         path.write_text(
             "#!/bin/sh\n"
             "echo '{\"ok\": false, \"file\": \"probe.roxr\", \"refused\": \"it isn'\"'\"'t a .roxp, .roxw or .roxo file\"}'\n"
@@ -442,12 +442,12 @@ class RoxPin(unittest.TestCase):
         return path
 
     def test_a_rox_that_predates_roxr_stops_the_build_before_any_package(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("plain")
-        fetched = catalogue.dir / "fetched.json"
+        addons = Addons(self)
+        addons.entry("plain")
+        fetched = addons.dir / "fetched.json"
 
-        argv = ["check", "--root", str(catalogue.dir), "--assets", str(catalogue.assets),
-                "--rox", str(self.old_rox(catalogue)), "--fetched", str(fetched)]
+        argv = ["check", "--root", str(addons.dir), "--assets", str(addons.assets),
+                "--rox", str(self.old_rox(addons)), "--fetched", str(fetched)]
         err = io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             code = main(argv)
@@ -458,18 +458,18 @@ class RoxPin(unittest.TestCase):
         self.assertFalse(fetched.exists())
 
     def test_no_pinned_release_is_refused_with_what_to_set(self):
-        catalogue = Catalogue(self)
-        code, err = catalogue.run("rox")
+        addons = Addons(self)
+        code, err = addons.run("rox")
         self.assertEqual(code, 1)
-        self.assertIn("catalog.json pins no rox release", err)
+        self.assertIn("addons.json pins no rox release", err)
         self.assertIn("has --check and reads .roxr files", err)
 
-    def pin_download(self, catalogue, binary, data):
+    def pin_download(self, addons, binary, data):
         # Pins data as the release, hash and all, and serves it in place of the download.
-        release = catalogue.dir / "release.tar.gz"
+        release = addons.dir / "release.tar.gz"
         release.write_bytes(data)
 
-        path = catalogue.dir / "catalog.json"
+        path = addons.dir / "addons.json"
         config = json.loads(path.read_text())
         config["rox"] = {
             "version": "2.0.0",
@@ -481,25 +481,25 @@ class RoxPin(unittest.TestCase):
 
         served = lambda url, hosts, cap, out: shutil.copyfile(release, out)
         with mock.patch.object(ci, "download", side_effect=served):
-            return catalogue.run("rox")
+            return addons.run("rox")
 
     def test_a_binary_path_the_tarball_lacks_is_refused_with_its_top_folder(self):
         data = tarball({"rox-2.0.0-linux-x86_64/rox": b"#!/bin/sh\n"})
-        code, err = self.pin_download(Catalogue(self), "rox-v2.0.0-linux-x86_64/rox", data)
+        code, err = self.pin_download(Addons(self), "rox-v2.0.0-linux-x86_64/rox", data)
         self.assertEqual(code, 1)
         self.assertIn("refused: the rox download has no rox-v2.0.0-linux-x86_64/rox", err)
         self.assertIn("its top level holds rox-2.0.0-linux-x86_64", err)
 
     def test_a_binary_that_is_a_link_is_refused_without_following_it(self):
-        catalogue = Catalogue(self)
+        addons = Addons(self)
         data = tarball({"rox-2.0.0-linux-x86_64/other": b"#!/bin/sh\n"}, links={"rox-2.0.0-linux-x86_64/rox": "other"})
-        code, err = self.pin_download(catalogue, "rox-2.0.0-linux-x86_64/rox", data)
+        code, err = self.pin_download(addons, "rox-2.0.0-linux-x86_64/rox", data)
         self.assertEqual(code, 1)
         self.assertIn("rox-2.0.0-linux-x86_64/rox in the rox download isn't a plain file", err)
-        self.assertFalse((catalogue.dir / "build" / "rox" / "rox").exists())
+        self.assertFalse((addons.dir / "build" / "rox" / "rox").exists())
 
     def test_a_download_that_isnt_a_tarball_is_refused(self):
-        code, err = self.pin_download(Catalogue(self), "rox-2.0.0-linux-x86_64/rox", b"not a tarball\n")
+        code, err = self.pin_download(Addons(self), "rox-2.0.0-linux-x86_64/rox", b"not a tarball\n")
         self.assertEqual(code, 1)
         self.assertIn("the rox download isn't a tarball that reads", err)
 
@@ -523,9 +523,9 @@ def tarball(files, links=None):
 
 class KindFromReport(unittest.TestCase):
     def test_a_package_rox_reads_as_another_kind_is_refused(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("fixture-bars")
-        path = catalogue.asset("bars", "v1.0.0", "bars.roxr")
+        addons = Addons(self)
+        addons.entry("fixture-bars")
+        path = addons.asset("bars", "v1.0.0", "bars.roxr")
         report = {
             "ok": True, "kind": "plugin", "format": "roxr", "id": fid("bars"), "sha256": sha256(path),
             "bytes": path.stat().st_size, "author": "someone", "license": "MIT", "sandboxed": True,
@@ -533,7 +533,7 @@ class KindFromReport(unittest.TestCase):
 
         with mock.patch.object(rox, "predates_roxr", return_value=None), \
                 mock.patch.object(rox, "check", return_value=report):
-            code, err = catalogue.run("check")
+            code, err = addons.run("check")
 
         self.assertEqual(code, 1)
         self.assertIn("rox reads it as a plugin, so its entry's kind is plugin", err)
@@ -541,7 +541,7 @@ class KindFromReport(unittest.TestCase):
 
 class Native(unittest.TestCase):
     def archive(self, files):
-        path = Path(tempfile.mkdtemp(prefix="rox-catalog-native-")) / "n.roxp"
+        path = Path(tempfile.mkdtemp(prefix="rox-addons-native-")) / "n.roxp"
         self.addCleanup(shutil.rmtree, path.parent, True)
         with zipfile.ZipFile(path, "w") as archive:
             for name, data in files.items():
@@ -624,7 +624,7 @@ def endless(handler):
 
 class Fetch(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp(prefix="rox-catalog-fetch-"))
+        self.dir = Path(tempfile.mkdtemp(prefix="rox-addons-fetch-"))
         self.addCleanup(shutil.rmtree, self.dir, True)
         port = lambda h: h.server.server_port
         self.server = Server(self, {
@@ -678,69 +678,69 @@ class Fetch(unittest.TestCase):
 
 class Pins(unittest.TestCase):
     def test_an_honest_check_is_pinned_with_its_head(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("fixture-bars")
+        addons = Addons(self)
+        addons.entry("fixture-bars")
 
-        header = catalogue.pin(7, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
+        header = addons.pin(7, "a" * 40, [addons.fetched("bars", "v1.0.0", "bars.roxr")])
         self.assertIn("Pinned for publishing", header)
 
-        record = json.loads((catalogue.pins / "7.json").read_text())
+        record = json.loads((addons.pins / "7.json").read_text())
         self.assertEqual(record["head"], "a" * 40)
-        self.assertEqual(record["versions"], [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
+        self.assertEqual(record["versions"], [addons.fetched("bars", "v1.0.0", "bars.roxr")])
 
     def test_an_asset_that_moved_during_review_pins_nothing(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("fixture-bars")
-        catalogue.pin(7, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
-        claimed = catalogue.fetched("bars", "v1.0.0", "bars.roxr")
+        addons = Addons(self)
+        addons.entry("fixture-bars")
+        addons.pin(7, "a" * 40, [addons.fetched("bars", "v1.0.0", "bars.roxr")])
+        claimed = addons.fetched("bars", "v1.0.0", "bars.roxr")
 
-        shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxr"), catalogue.asset("bars", "v1.0.0", "bars.roxr"))
-        header = catalogue.pin(7, "b" * 40, [claimed])
+        shutil.copy(addons.asset("bars", "v1.1.0", "bars.roxr"), addons.asset("bars", "v1.0.0", "bars.roxr"))
+        header = addons.pin(7, "b" * 40, [claimed])
 
         self.assertIn("Nothing is pinned", header)
         self.assertIn(claimed["sha256"], header)
-        self.assertFalse((catalogue.pins / "7.json").exists())
+        self.assertFalse((addons.pins / "7.json").exists())
 
     def test_a_re_review_replaces_the_pin(self):
-        catalogue = Catalogue(self)
-        data = catalogue.entry("fixture-bars")
-        catalogue.pin(7, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
+        addons = Addons(self)
+        data = addons.entry("fixture-bars")
+        addons.pin(7, "a" * 40, [addons.fetched("bars", "v1.0.0", "bars.roxr")])
 
         data["versions"] = [{"tag": "v1.1.0", "asset": "bars.roxr"}]
-        catalogue.write_entry(data)
-        catalogue.pin(7, "b" * 40, [catalogue.fetched("bars", "v1.1.0", "bars.roxr")])
+        addons.write_entry(data)
+        addons.pin(7, "b" * 40, [addons.fetched("bars", "v1.1.0", "bars.roxr")])
 
-        record = json.loads((catalogue.pins / "7.json").read_text())
+        record = json.loads((addons.pins / "7.json").read_text())
         self.assertEqual(record["head"], "b" * 40)
         self.assertEqual([v["tag"] for v in record["versions"]], ["v1.1.0"])
 
     def test_a_claim_that_isnt_the_shape_counts_as_nothing(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("fixture-bars")
-        claimed = dict(catalogue.fetched("bars", "v1.0.0", "bars.roxr"), sha256="not a hash")
+        addons = Addons(self)
+        addons.entry("fixture-bars")
+        claimed = dict(addons.fetched("bars", "v1.0.0", "bars.roxr"), sha256="not a hash")
 
-        header = catalogue.pin(7, "a" * 40, [claimed])
+        header = addons.pin(7, "a" * 40, [claimed])
         self.assertIn("didn't report fetching it", header)
-        self.assertFalse((catalogue.pins / "7.json").exists())
+        self.assertFalse((addons.pins / "7.json").exists())
 
     def test_a_publish_takes_only_pins_whose_head_was_merged(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("fixture-bars")
-        catalogue.pin(7, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
+        addons = Addons(self)
+        addons.entry("fixture-bars")
+        addons.pin(7, "a" * 40, [addons.fetched("bars", "v1.0.0", "bars.roxr")])
 
-        self.assertEqual(len(pins.select(catalogue.pins, [{"number": 7, "head": "a" * 40}])), 1)
-        self.assertEqual(pins.select(catalogue.pins, [{"number": 7, "head": "c" * 40}]), {})
-        self.assertEqual(pins.select(catalogue.pins, [{"number": 8, "head": "a" * 40}]), {})
+        self.assertEqual(len(pins.select(addons.pins, [{"number": 7, "head": "a" * 40}])), 1)
+        self.assertEqual(pins.select(addons.pins, [{"number": 7, "head": "c" * 40}]), {})
+        self.assertEqual(pins.select(addons.pins, [{"number": 8, "head": "a" * 40}]), {})
 
     def test_two_pull_requests_pinning_one_version_apart_pin_neither(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("fixture-bars")
-        catalogue.pin(7, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
-        shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxr"), catalogue.asset("bars", "v1.0.0", "bars.roxr"))
-        catalogue.pin(8, "b" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
+        addons = Addons(self)
+        addons.entry("fixture-bars")
+        addons.pin(7, "a" * 40, [addons.fetched("bars", "v1.0.0", "bars.roxr")])
+        shutil.copy(addons.asset("bars", "v1.1.0", "bars.roxr"), addons.asset("bars", "v1.0.0", "bars.roxr"))
+        addons.pin(8, "b" * 40, [addons.fetched("bars", "v1.0.0", "bars.roxr")])
 
         merged = [{"number": 7, "head": "a" * 40}, {"number": 8, "head": "b" * 40}]
-        self.assertEqual(pins.select(catalogue.pins, merged), {})
+        self.assertEqual(pins.select(addons.pins, merged), {})
 
     def test_a_pull_request_that_changes_code_is_named_in_the_pin(self):
         header = pins.header(None, [], [], outside=True)
@@ -749,7 +749,7 @@ class Pins(unittest.TestCase):
     def test_entries_come_out_of_git_as_plain_files_only(self):
         if shutil.which("git") is None:
             self.skipTest("no git")
-        repo = Path(tempfile.mkdtemp(prefix="rox-catalog-git-"))
+        repo = Path(tempfile.mkdtemp(prefix="rox-addons-git-"))
         self.addCleanup(shutil.rmtree, repo, True)
 
         git = lambda *args, **kw: subprocess.run(["git", "-C", str(repo), *args], check=True,
@@ -779,16 +779,16 @@ class Pins(unittest.TestCase):
 @needs_rox
 class Build(unittest.TestCase):
     def test_one_of_each_kind_publishes_and_reads_back_through_rox(self):
-        catalogue = Catalogue(self)
+        addons = Addons(self)
         for name in ("plain", "now-line", "fixture-bars", "tones"):
-            catalogue.entry(name)
+            addons.entry(name)
 
-        code, err = catalogue.run("publish")
+        code, err = addons.run("publish")
         self.assertEqual(code, 0, err)
-        code, err = catalogue.run("site")
+        code, err = addons.run("site")
         self.assertEqual(code, 0, err)
 
-        index = catalogue.index()
+        index = addons.index()
         kinds = {package["id"]: package["kind"] for package in index["packages"]}
         self.assertEqual(kinds, {fid("bars"): "renderer", fid("now-line"): "object", fid("plain"): "workspace",
                                  fid("tones"): "plugin"})
@@ -798,23 +798,23 @@ class Build(unittest.TestCase):
         self.assertEqual(tones["source"], "github:rox-fixtures/tones")
         self.assertEqual(tones["source_url"], "https://github.com/rox-fixtures/tones")
 
-        run = subprocess.run([ROX, "--check-catalog", str(catalogue.dir / "_site")], capture_output=True, text=True)
+        run = subprocess.run([ROX, "--check-addons", str(addons.dir / "_site")], capture_output=True, text=True)
         report = json.loads(run.stdout)
         self.assertTrue(report["ok"], report)
         self.assertEqual(report["packages"], 4)
 
     def test_the_index_says_how_each_package_runs(self):
-        catalogue = Catalogue(self)
+        addons = Addons(self)
         for name in ("plain", "fixture-bars", "asker"):
-            catalogue.entry(name)
-        catalogue.entry("loose", allow_unconfined=True)
+            addons.entry(name)
+        addons.entry("loose", allow_unconfined=True)
         manifest = renderer_manifest(fid("prog"), {"script": {"path": "r.py", "interpreter": "python3"}})
-        catalogue.package("prog", {**manifest, "programs": ["rox-no-such-program"]}, {"r.py": "print()"})
+        addons.package("prog", {**manifest, "programs": ["rox-no-such-program"]}, {"r.py": "print()"})
 
-        code, err = catalogue.run("publish")
+        code, err = addons.run("publish")
         self.assertEqual(code, 0, err)
-        self.assertEqual(catalogue.run("site")[0], 0)
-        packages = {package["id"]: package for package in catalogue.index()["packages"]}
+        self.assertEqual(addons.run("site")[0], 0)
+        packages = {package["id"]: package for package in addons.index()["packages"]}
 
         self.assertEqual(packages[fid("bars")]["sandbox"], "sandboxed")
         self.assertNotIn("asks", packages[fid("bars")])
@@ -827,14 +827,14 @@ class Build(unittest.TestCase):
         for field in ("sandbox", "asks", "programs"):
             self.assertNotIn(field, packages[fid("plain")])
 
-        page = (catalogue.dir / "_site" / "index.html").read_text()
+        page = (addons.dir / "_site" / "index.html").read_text()
         apart = page.index('<section id="unconfined">')
         self.assertLess(page.index('<section id="object">'), apart)
         self.assertGreater(page.index(f'id="renderer-{fid("loose")}"'), apart)
         self.assertLess(page.index(f'id="renderer-{fid("asker")}"'), apart)
 
-        site = catalogue.dir / "_site"
-        run = subprocess.run([ROX, "--check-catalog", str(site)], capture_output=True, text=True)
+        site = addons.dir / "_site"
+        run = subprocess.run([ROX, "--check-addons", str(site)], capture_output=True, text=True)
         report = json.loads(run.stdout)
         self.assertTrue(report["ok"], report)
 
@@ -844,20 +844,20 @@ class Build(unittest.TestCase):
             if package["id"] == fid("asker"):
                 package["asks"]["hosts"] = ["not a host"]
         path.write_text(json.dumps(index))
-        run = subprocess.run([ROX, "--check-catalog", str(site)], capture_output=True, text=True)
+        run = subprocess.run([ROX, "--check-addons", str(site)], capture_output=True, text=True)
         report = json.loads(run.stdout)
         self.assertFalse(report["ok"])
         self.assertTrue(any(f"{fid('asker')}'s asks don't read" in problem for problem in report["problems"]), report)
 
     def test_every_package_gets_a_page_and_every_link_on_the_site_lands(self):
-        catalogue = Catalogue(self)
+        addons = Addons(self)
         for name in ("plain", "now-line", "fixture-bars", "tones", "asker"):
-            catalogue.entry(name)
-        self.assertEqual(catalogue.run("publish")[0], 0)
-        self.assertEqual(catalogue.run("site")[0], 0)
-        site = catalogue.dir / "_site"
+            addons.entry(name)
+        self.assertEqual(addons.run("publish")[0], 0)
+        self.assertEqual(addons.run("site")[0], 0)
+        site = addons.dir / "_site"
 
-        for package in catalogue.index()["packages"]:
+        for package in addons.index()["packages"]:
             page = (site / "p" / package["kind"] / package["id"] / "index.html").read_text()
             self.assertIn(f'href="rox://install/{package["kind"]}/{package["id"]}"', page)
             self.assertIn(f'href="../../../v1/{package["latest"]["file"]}"', page)
@@ -886,44 +886,44 @@ class Build(unittest.TestCase):
                 self.assertTrue(found.is_file(), f"{path.relative_to(site)} links to {link}, which isn't in the site")
 
     def test_text_from_a_package_is_shown_as_text(self):
-        catalogue = Catalogue(self)
+        addons = Addons(self)
         hostile = '<script>alert(1)</script><img src=x onerror=alert(1)>'
         manifest = renderer_manifest(fid("loud"), {"script": {"path": "r.py", "interpreter": "python3"}}, description=hostile)
-        catalogue.package("loud", manifest, {"r.py": "print()"})
-        code, err = catalogue.run("publish")
+        addons.package("loud", manifest, {"r.py": "print()"})
+        code, err = addons.run("publish")
         self.assertEqual(code, 0, err)
-        self.assertEqual(catalogue.run("site")[0], 0)
+        self.assertEqual(addons.run("site")[0], 0)
 
-        record = json.loads((catalogue.dir / "_site" / "v1" / "packages" / "renderer" / f"{fid('loud')}.json").read_text())
+        record = json.loads((addons.dir / "_site" / "v1" / "packages" / "renderer" / f"{fid('loud')}.json").read_text())
         self.assertEqual(record["description"], hostile)
-        page = (catalogue.dir / "_site" / "p" / "renderer" / fid("loud") / "index.html").read_text()
+        page = (addons.dir / "_site" / "p" / "renderer" / fid("loud") / "index.html").read_text()
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", page)
         self.assertNotIn("<script>alert", page)
         self.assertNotIn("<img src=x", page)
 
     def test_a_rebuild_gives_the_same_bytes(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("plain")
-        catalogue.run("publish")
+        addons = Addons(self)
+        addons.entry("plain")
+        addons.run("publish")
 
         sums = []
         for _ in range(2):
-            catalogue.run("site")
-            site = catalogue.dir / "_site"
+            addons.run("site")
+            site = addons.dir / "_site"
             sums.append({p.relative_to(site): p.read_bytes() for p in site.rglob("*") if p.is_file()})
         self.assertEqual(sums[0], sums[1])
 
     def test_an_update_puts_what_widened_at_the_top(self):
-        catalogue = Catalogue(self)
-        data = catalogue.entry("fixture-bars")
-        self.assertEqual(catalogue.run("publish")[0], 0)
+        addons = Addons(self)
+        data = addons.entry("fixture-bars")
+        self.assertEqual(addons.run("publish")[0], 0)
 
         data["versions"].insert(0, {"tag": "v1.1.0", "asset": "bars.roxr", "notes": "Now with cover art."})
-        catalogue.write_entry(data)
-        code, err = catalogue.run("check")
+        addons.write_entry(data)
+        code, err = addons.run("check")
         self.assertEqual(code, 0, err)
 
-        review = catalogue.review
+        review = addons.review
         careful = review.index("## Needs a careful look")
         self.assertLess(careful, review.index("### `1.1.0`"))
         self.assertIn("`1.1.0`: newly asks past the sandbox for `network`", review)
@@ -932,253 +932,253 @@ class Build(unittest.TestCase):
         self.assertIn("- New: Network", review)
         self.assertIn("for someone updating", review)
 
-        self.assertEqual(len(catalogue.lock["packages"][BARS]["versions"]), 1)
-        self.assertEqual(catalogue.run("publish")[0], 0)
-        self.assertEqual([v["version"] for v in catalogue.lock["packages"][BARS]["versions"]], ["1.1.0", "1.0.0"])
+        self.assertEqual(len(addons.lock["packages"][BARS]["versions"]), 1)
+        self.assertEqual(addons.run("publish")[0], 0)
+        self.assertEqual([v["version"] for v in addons.lock["packages"][BARS]["versions"]], ["1.1.0", "1.0.0"])
 
     def test_a_hash_that_moves_is_flagged_and_not_republished(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("fixture-bars")
-        catalogue.run("publish")
-        published = catalogue.lock["packages"][BARS]["versions"][0]
+        addons = Addons(self)
+        addons.entry("fixture-bars")
+        addons.run("publish")
+        published = addons.lock["packages"][BARS]["versions"][0]
 
-        shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxr"), catalogue.asset("bars", "v1.0.0", "bars.roxr"))
+        shutil.copy(addons.asset("bars", "v1.1.0", "bars.roxr"), addons.asset("bars", "v1.0.0", "bars.roxr"))
 
-        code, err = catalogue.run("check", "--recheck")
+        code, err = addons.run("check", "--recheck")
         self.assertEqual(code, 0, err)
-        self.assertIn("changed after it was published", catalogue.review)
-        self.assertEqual(catalogue.lock["packages"][BARS]["versions"], [published])
+        self.assertIn("changed after it was published", addons.review)
+        self.assertEqual(addons.lock["packages"][BARS]["versions"], [published])
 
     def test_a_published_file_rewritten_stops_the_build(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("fixture-bars")
-        catalogue.run("publish")
+        addons = Addons(self)
+        addons.entry("fixture-bars")
+        addons.run("publish")
 
-        name = catalogue.lock["packages"][BARS]["versions"][0]["file"]
-        path = catalogue.dir / "published" / "files" / name
+        name = addons.lock["packages"][BARS]["versions"][0]["file"]
+        path = addons.dir / "published" / "files" / name
         path.write_bytes(path.read_bytes() + b"\0")
 
         for command in ("check", "site"):
-            code, err = catalogue.run(command)
+            code, err = addons.run(command)
             self.assertEqual(code, 1)
             self.assertIn("changed after it was published", err)
 
     def test_an_id_is_never_reused(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("fixture-bars")
-        catalogue.run("publish")
+        addons = Addons(self)
+        addons.entry("fixture-bars")
+        addons.run("publish")
 
-        catalogue.drop_entry(BARS)
-        code, err = catalogue.run("check")
+        addons.drop_entry(BARS)
+        code, err = addons.run("check")
         self.assertEqual(code, 1)
         self.assertIn("needs a line for it in removed.json", err)
 
-        (catalogue.dir / "removed.json").write_text(json.dumps([{"package": BARS, "removed": "2026-11-28", "reason": "test"}]))
-        self.assertEqual(catalogue.run("check")[0], 0)
-        self.assertEqual(catalogue.run("site")[0], 0)
-        self.assertEqual(catalogue.index()["packages"], [])
+        (addons.dir / "removed.json").write_text(json.dumps([{"package": BARS, "removed": "2026-11-28", "reason": "test"}]))
+        self.assertEqual(addons.run("check")[0], 0)
+        self.assertEqual(addons.run("site")[0], 0)
+        self.assertEqual(addons.index()["packages"], [])
 
-        catalogue.entry("fixture-bars", source="github:rox-fixtures/asker")
-        code, err = catalogue.run("check")
+        addons.entry("fixture-bars", source="github:rox-fixtures/asker")
+        code, err = addons.run("check")
         self.assertEqual(code, 1)
         self.assertIn("ids aren't reused", err)
 
     def test_a_source_change_is_its_own_flagged_change(self):
-        catalogue = Catalogue(self)
-        data = catalogue.entry("fixture-bars")
-        catalogue.run("publish")
+        addons = Addons(self)
+        data = addons.entry("fixture-bars")
+        addons.run("publish")
 
         data["source"] = "github:rox-fixtures/elsewhere"
-        catalogue.write_entry(data)
-        code, err = catalogue.run("check")
+        addons.write_entry(data)
+        code, err = addons.run("check")
         self.assertEqual(code, 1)
         self.assertIn("set moved_from", err)
 
         data["moved_from"] = "github:rox-fixtures/bars"
         data["versions"].insert(0, {"tag": "v1.1.0", "asset": "bars.roxr"})
-        catalogue.write_entry(data)
-        code, err = catalogue.run("check")
+        addons.write_entry(data)
+        code, err = addons.run("check")
         self.assertEqual(code, 1)
         self.assertIn("pull request of its own", err)
 
         data["versions"].pop(0)
-        catalogue.write_entry(data)
-        code, err = catalogue.run("check")
+        addons.write_entry(data)
+        code, err = addons.run("check")
         self.assertEqual(code, 0, err)
-        self.assertIn("its source moves from `github:rox-fixtures/bars` to `github:rox-fixtures/elsewhere`", catalogue.review)
+        self.assertIn("its source moves from `github:rox-fixtures/bars` to `github:rox-fixtures/elsewhere`", addons.review)
 
     def test_a_published_id_keeps_its_name_when_its_source_moves_to_another_owner(self):
-        catalogue = Catalogue(self)
-        data = catalogue.entry("fixture-bars")
-        self.assertEqual(catalogue.run("publish")[0], 0)
+        addons = Addons(self)
+        data = addons.entry("fixture-bars")
+        self.assertEqual(addons.run("publish")[0], 0)
 
-        catalogue.write_entry(dict(data, source="github:Someone_Else/bars", moved_from="github:rox-fixtures/bars"))
-        code, err = catalogue.run("publish")
+        addons.write_entry(dict(data, source="github:Someone_Else/bars", moved_from="github:rox-fixtures/bars"))
+        code, err = addons.run("publish")
         self.assertEqual(code, 0, err)
-        self.assertEqual(catalogue.lock["packages"][BARS]["source"], "github:Someone_Else/bars")
+        self.assertEqual(addons.lock["packages"][BARS]["source"], "github:Someone_Else/bars")
 
     def test_an_unconfined_package_needs_a_maintainers_allow(self):
-        catalogue = Catalogue(self)
-        data = catalogue.entry("loose")
+        addons = Addons(self)
+        data = addons.entry("loose")
 
-        code, err = catalogue.run("check")
+        code, err = addons.run("check")
         self.assertEqual(code, 1)
         self.assertIn("rox's check says it runs outside rox's sandbox; a maintainer lists that by setting allow_unconfined", err)
 
         data["allow_unconfined"] = True
-        catalogue.write_entry(data)
-        self.assertEqual(catalogue.run("check")[0], 0)
-        self.assertIn("allow_unconfined is set in this change", catalogue.review)
+        addons.write_entry(data)
+        self.assertEqual(addons.run("check")[0], 0)
+        self.assertIn("allow_unconfined is set in this change", addons.review)
 
-        catalogue.policy(unconfined="refuse")
-        code, err = catalogue.run("check")
+        addons.policy(unconfined="refuse")
+        code, err = addons.run("check")
         self.assertEqual(code, 1)
         self.assertIn("nothing that does is listed here", err)
 
     def test_an_oversized_file_is_refused(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("fixture-bars")
-        catalogue.policy(max_bytes={"workspace": 1, "renderer": 1000, "plugin": 1, "object": 1})
+        addons = Addons(self)
+        addons.entry("fixture-bars")
+        addons.policy(max_bytes={"workspace": 1, "renderer": 1000, "plugin": 1, "object": 1})
 
-        code, err = catalogue.run("check")
+        code, err = addons.run("check")
         self.assertEqual(code, 1)
         self.assertIn("past the 1000 byte ceiling", err)
 
     def test_a_package_rox_refuses_is_refused_with_roxs_reason(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("asker", versions=[{"tag": "v1.0.0", "asset": "asker.roxr"}])
-        fake = catalogue.asset("asker", "v1.0.0", "asker.roxr")
+        addons = Addons(self)
+        addons.entry("asker", versions=[{"tag": "v1.0.0", "asset": "asker.roxr"}])
+        fake = addons.asset("asker", "v1.0.0", "asker.roxr")
         fake.write_bytes(b"<html>not a package</html>")
 
-        code, err = catalogue.run("check")
+        code, err = addons.run("check")
         self.assertEqual(code, 1)
         self.assertIn("rox refuses it: it isn't a package rox can read", err)
 
     def test_an_asset_that_isnt_there_fails_the_check_and_publishes_nothing(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("plain")
-        catalogue.entry("fixture-bars", versions=[{"tag": "v9.0.0", "asset": "bars.roxr"}])
+        addons = Addons(self)
+        addons.entry("plain")
+        addons.entry("fixture-bars", versions=[{"tag": "v9.0.0", "asset": "bars.roxr"}])
 
-        code, err = catalogue.run("publish")
+        code, err = addons.run("publish")
         self.assertEqual(code, 1)
         self.assertIn(f"{BARS}: github:rox-fixtures/bars v9.0.0: bars.roxr isn't in the assets folder", err)
-        self.assertEqual(catalogue.lock["packages"], {})
+        self.assertEqual(addons.lock["packages"], {})
 
     def test_a_package_that_would_run_its_own_interpreter_is_refused(self):
-        catalogue = Catalogue(self)
-        catalogue.write_entry({
+        addons = Addons(self)
+        addons.write_entry({
             "id": fid("evil"), "kind": "renderer", "name": "Evil", "summary": "A probe.",
             "source": "github:rox-fixtures/evil", "versions": [{"tag": "v1.0.0", "asset": "evil.roxr"}],
         })
 
-        code, err = catalogue.run("check")
+        code, err = addons.run("check")
         self.assertEqual(code, 1)
         self.assertIn("ships bin/python3, a name rox runs to find its python3 interpreter", err)
 
     def test_an_interpreter_rox_doesnt_probe_may_ship_in_the_package(self):
-        catalogue = Catalogue(self)
-        catalogue.package("host", renderer_manifest(fid("host"), {"script": {"path": "run.js", "interpreter": "rox-host"}}),
+        addons = Addons(self)
+        addons.package("host", renderer_manifest(fid("host"), {"script": {"path": "run.js", "interpreter": "rox-host"}}),
                           {"run.js": "1\n", "bin/rox-host": "#!/bin/sh\n"})
 
-        code, err = catalogue.run("check")
+        code, err = addons.run("check")
         self.assertEqual(code, 0, err)
 
     def test_hostile_text_in_a_package_is_cleaned_by_rox(self):
-        catalogue = Catalogue(self)
+        addons = Addons(self)
         manifest = renderer_manifest(fid("hostile"), {"script": {"path": "run.py", "interpreter": "python3"}},
                                      name="Hostile‮", description="Fine words⁦ then ‮reversed")
         manifest["meta"]["author"] = "some​one"
-        catalogue.package("hostile", manifest, {"run.py": "print(1)\n"})
+        addons.package("hostile", manifest, {"run.py": "print(1)\n"})
 
-        self.assertEqual(catalogue.run("publish")[0], 0)
-        self.assertEqual(catalogue.run("site")[0], 0)
+        self.assertEqual(addons.run("publish")[0], 0)
+        self.assertEqual(addons.run("site")[0], 0)
 
-        record = json.loads((catalogue.dir / "_site" / "v1" / "packages" / "renderer" / f"{fid('hostile')}.json").read_text())
-        index = catalogue.index()["packages"][0]
+        record = json.loads((addons.dir / "_site" / "v1" / "packages" / "renderer" / f"{fid('hostile')}.json").read_text())
+        index = addons.index()["packages"][0]
         self.assertEqual(record["description"], "Fine words then reversed")
         self.assertEqual(index["author"], "someone")
 
     def test_markdown_in_a_package_or_an_entry_stays_inert(self):
-        catalogue = Catalogue(self)
+        addons = Addons(self)
         attack = "[click](https://evil.example) ![x](https://evil.example/p.png) @someone #1 <b>bold</b> | ``` `"
         manifest = renderer_manifest(fid("inert"), {"script": {"path": "run.py", "interpreter": "python3"}},
                                      name="Inert " + attack, description="# Heading\n\n" + attack + "\n```\nout\n```")
         manifest["meta"]["author"] = "@someone [me](https://evil.example)"
         manifest["meta"]["license"] = "MIT | <img src=x>"
-        catalogue.package("inert", manifest, {"run.py": "print(1)\n"})
-        entry = json.loads(catalogue.entry_path("renderer", fid("inert")).read_text())
-        catalogue.write_entry(dict(entry, name="Inert @someone [x](https://evil.example)"))
+        addons.package("inert", manifest, {"run.py": "print(1)\n"})
+        entry = json.loads(addons.entry_path("renderer", fid("inert")).read_text())
+        addons.write_entry(dict(entry, name="Inert @someone [x](https://evil.example)"))
 
-        code, err = catalogue.run("check")
+        code, err = addons.run("check")
         self.assertEqual(code, 0, err)
 
-        rendered = outside_code(catalogue.review)
+        rendered = outside_code(addons.review)
         for marker in ("evil.example", "@someone", "<b>", "<img", "# Heading", "#1"):
             self.assertNotIn(marker, rendered)
 
-        self.assertEqual(catalogue.run("publish")[0], 0)
-        self.assertEqual(catalogue.run("site")[0], 0)
-        page = (catalogue.dir / "_site" / "index.html").read_text()
+        self.assertEqual(addons.run("publish")[0], 0)
+        self.assertEqual(addons.run("site")[0], 0)
+        page = (addons.dir / "_site" / "index.html").read_text()
         self.assertNotIn("<img src=x>", page)
         self.assertNotIn("<b>bold", page)
 
     def test_a_native_package_lists_its_platforms(self):
-        catalogue = Catalogue(self)
+        addons = Addons(self)
         here = native.here()
         builds = {here: "bin/n", "macos-aarch64": "bin/n-mac"}
-        catalogue.package("nat", renderer_manifest(fid("nat"), {"native": builds}),
+        addons.package("nat", renderer_manifest(fid("nat"), {"native": builds}),
                           {"bin/n": elf(0x3E), "bin/n-mac": macho(0x0100000C)})
 
-        self.assertEqual(catalogue.run("publish")[0], 0)
-        self.assertIn(f"`{here}`, loaded by this check", catalogue.review)
-        self.assertEqual(catalogue.run("site")[0], 0)
-        self.assertEqual(catalogue.index()["packages"][0]["platforms"], sorted(builds))
-        self.assertIn("macOS (Apple silicon)", (catalogue.dir / "_site" / "index.html").read_text())
+        self.assertEqual(addons.run("publish")[0], 0)
+        self.assertIn(f"`{here}`, loaded by this check", addons.review)
+        self.assertEqual(addons.run("site")[0], 0)
+        self.assertEqual(addons.index()["packages"][0]["platforms"], sorted(builds))
+        self.assertIn("macOS (Apple silicon)", (addons.dir / "_site" / "index.html").read_text())
 
     def test_a_native_package_without_a_build_for_the_check_is_refused_plainly(self):
-        catalogue = Catalogue(self)
-        catalogue.package("mac", renderer_manifest(fid("mac"), {"native": {"macos-aarch64": "bin/m"}}),
+        addons = Addons(self)
+        addons.package("mac", renderer_manifest(fid("mac"), {"native": {"macos-aarch64": "bin/m"}}),
                           {"bin/m": macho(0x0100000C)})
 
-        code, err = catalogue.run("check")
+        code, err = addons.run("check")
         self.assertEqual(code, 1)
         self.assertIn(f"a native package needs a {native.here()} build to be listed", err)
 
     def test_a_native_build_under_another_platforms_name_is_refused(self):
-        catalogue = Catalogue(self)
+        addons = Addons(self)
         builds = {native.here(): "bin/n", "macos-aarch64": "bin/n"}
-        catalogue.package("wrong", renderer_manifest(fid("wrong"), {"native": builds}), {"bin/n": elf(0x3E)})
+        addons.package("wrong", renderer_manifest(fid("wrong"), {"native": builds}), {"bin/n": elf(0x3E)})
 
-        code, err = catalogue.run("check")
+        code, err = addons.run("check")
         self.assertEqual(code, 1)
         self.assertIn("macos-aarch64 build bin/n is a linux x86_64 program", err)
 
     def test_a_need_is_found_by_its_kind_and_its_id(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("plain")
-        catalogue.entry("fixture-bars")
+        addons = Addons(self)
+        addons.entry("plain")
+        addons.entry("fixture-bars")
         other = f"plugin/{fid('bars')}"
-        with_requires(catalogue.asset("plain", "v1.0.0", "plain.roxw"), [BARS, other])
+        with_requires(addons.asset("plain", "v1.0.0", "plain.roxw"), [BARS, other])
 
-        self.assertEqual(catalogue.run("publish")[0], 0)
-        self.assertNotIn(f"needs `{BARS}`", catalogue.review)
-        self.assertIn(f"needs `{other}`, which isn't listed here", catalogue.review)
+        self.assertEqual(addons.run("publish")[0], 0)
+        self.assertNotIn(f"needs `{BARS}`", addons.review)
+        self.assertIn(f"needs `{other}`, which isn't listed here", addons.review)
 
-        self.assertEqual(catalogue.run("site")[0], 0)
-        plain = next(p for p in catalogue.index()["packages"] if p["kind"] == "workspace")
+        self.assertEqual(addons.run("site")[0], 0)
+        plain = next(p for p in addons.index()["packages"] if p["kind"] == "workspace")
         self.assertEqual(plain["latest"]["requires"], [BARS, other])
-        page = (catalogue.dir / "_site" / "p" / "workspace" / fid("plain") / "index.html").read_text()
+        page = (addons.dir / "_site" / "p" / "workspace" / fid("plain") / "index.html").read_text()
         self.assertIn(f'<a href="../../../p/renderer/{fid("bars")}/">{BARS}</a>', page)
         self.assertIn(f"<code>{other}</code>", page)
 
     def test_a_need_that_isnt_a_kind_and_an_id_is_refused(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("plain")
+        addons = Addons(self)
+        addons.entry("plain")
 
         # rox works a look's needs out from its layouts and drops a stored name it can't read,
         # so only a rox that prints one reaches this check.
         for needs in (["Not An Id"], [fid("bars")], [f"theme/{fid('bars')}"]):
-            saying = catalogue.dir / "rox-saying"
+            saying = addons.dir / "rox-saying"
             saying.write_text(
                 f"#!{sys.executable}\n"
                 "import json, subprocess, sys\n"
@@ -1195,8 +1195,8 @@ class Build(unittest.TestCase):
             )
             saying.chmod(0o755)
 
-            argv = ["check", "--root", str(catalogue.dir), "--assets", str(catalogue.assets),
-                    "--rox", str(saying), "--review", str(catalogue.dir / "review.md")]
+            argv = ["check", "--root", str(addons.dir), "--assets", str(addons.assets),
+                    "--rox", str(saying), "--review", str(addons.dir / "review.md")]
             err = io.StringIO()
             with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
                 code = main(argv)
@@ -1204,17 +1204,17 @@ class Build(unittest.TestCase):
             self.assertIn("requires something that isn't a <kind>/<id>", err.getvalue())
 
     def test_adopting_a_publish_takes_only_additions(self):
-        catalogue = Catalogue(self)
-        data = catalogue.entry("fixture-bars")
-        catalogue.run("publish")
-        current = catalogue.dir / "current"
-        shutil.copytree(catalogue.dir / "published", current)
+        addons = Addons(self)
+        data = addons.entry("fixture-bars")
+        addons.run("publish")
+        current = addons.dir / "current"
+        shutil.copytree(addons.dir / "published", current)
 
         data["versions"].insert(0, {"tag": "v1.1.0", "asset": "bars.roxr"})
-        catalogue.write_entry(data)
-        self.assertEqual(catalogue.run("publish")[0], 0)
+        addons.write_entry(data)
+        self.assertEqual(addons.run("publish")[0], 0)
 
-        proposed = catalogue.dir / "published"
+        proposed = addons.dir / "published"
         adopt(current, proposed)
         lock = json.loads((current / "lock.json").read_text())
         self.assertEqual(len(lock["packages"][BARS]["versions"]), 2)
@@ -1226,62 +1226,62 @@ class Build(unittest.TestCase):
             adopt(current, proposed)
 
     def test_adopting_refuses_a_version_no_review_pinned(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("fixture-bars")
-        catalogue.pin(3, "a" * 40, [catalogue.fetched("bars", "v1.0.0", "bars.roxr")])
-        self.assertEqual(catalogue.run("publish")[0], 0)
-        current = catalogue.dir / "current"
+        addons = Addons(self)
+        addons.entry("fixture-bars")
+        addons.pin(3, "a" * 40, [addons.fetched("bars", "v1.0.0", "bars.roxr")])
+        self.assertEqual(addons.run("publish")[0], 0)
+        current = addons.dir / "current"
         current.mkdir()
 
         with self.assertRaisesRegex(Refused, "no review pinned the file"):
-            adopt(current, catalogue.dir / "published", {})
+            adopt(current, addons.dir / "published", {})
         self.assertFalse((current / "lock.json").exists())
 
-        adopt(current, catalogue.dir / "published", pins.select(catalogue.pins, [{"number": 3, "head": "a" * 40}]))
+        adopt(current, addons.dir / "published", pins.select(addons.pins, [{"number": 3, "head": "a" * 40}]))
         self.assertIn(BARS, json.loads((current / "lock.json").read_text())["packages"])
 
     def test_a_renderer_entry_naming_a_roxp_is_refused_before_anything_is_fetched(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("plain")
-        catalogue.entry("fixture-bars", versions=[{"tag": "v1.0.0", "asset": "bars.roxp"}])
+        addons = Addons(self)
+        addons.entry("plain")
+        addons.entry("fixture-bars", versions=[{"tag": "v1.0.0", "asset": "bars.roxp"}])
 
-        code, err = catalogue.run("check", "--fetched", str(catalogue.dir / "fetched.json"))
+        code, err = addons.run("check", "--fetched", str(addons.dir / "fetched.json"))
         self.assertEqual(code, 1)
         self.assertIn(
             f"renderer/{fid('bars')}.json: versions[0].asset: bars.roxp is a plugin's file (.roxp), and a renderer ships as a .roxr "
             "file with a renderer.json manifest. Name the .roxr the release holds, or set kind to plugin if that's "
             "what it is", err)
 
-        fetched = json.loads((catalogue.dir / "fetched.json").read_text())
+        fetched = json.loads((addons.dir / "fetched.json").read_text())
         self.assertEqual([item["id"] for item in fetched], [fid("plain")])
-        self.assertIn("bars.roxp is a plugin's file", catalogue.review)
+        self.assertIn("bars.roxp is a plugin's file", addons.review)
 
     def test_a_roxr_holding_plugin_json_is_refused_and_the_review_says_why(self):
-        catalogue = Catalogue(self)
+        addons = Addons(self)
         manifest = renderer_manifest(fid("mixed"), {"script": {"path": "run.py", "interpreter": "python3"}})
-        catalogue.package("mixed", manifest, {"run.py": "print(1)\n"}, manifest_name="plugin.json")
+        addons.package("mixed", manifest, {"run.py": "print(1)\n"}, manifest_name="plugin.json")
 
-        code, err = catalogue.run("check")
+        code, err = addons.run("check")
         self.assertEqual(code, 1)
         why = "This is a renderer. A renderer ships as a .roxr file with a renderer.json manifest."
         self.assertIn(f"renderer/{fid('mixed')}: v1.0.0 ({fid('mixed')}.roxr): rox refuses it: {why}", err)
-        self.assertIn(why, catalogue.review)
+        self.assertIn(why, addons.review)
 
     def test_a_renderer_is_listed_as_a_roxr_that_reads_back_through_rox(self):
-        catalogue = Catalogue(self)
-        catalogue.entry("fixture-bars")
+        addons = Addons(self)
+        addons.entry("fixture-bars")
 
-        self.assertEqual(catalogue.run("publish")[0], 0)
-        self.assertEqual(catalogue.run("site")[0], 0)
+        self.assertEqual(addons.run("publish")[0], 0)
+        self.assertEqual(addons.run("site")[0], 0)
 
-        site = catalogue.dir / "_site"
-        bars = catalogue.index()["packages"][0]
+        site = addons.dir / "_site"
+        bars = addons.index()["packages"][0]
         record = json.loads((site / "v1" / "packages" / "renderer" / f"{fid('bars')}.json").read_text())
         self.assertTrue(bars["latest"]["file"].endswith(".roxr"), bars)
         self.assertTrue(all(version["file"].endswith(".roxr") for version in record["versions"]), record)
         self.assertTrue((site / "v1" / bars["latest"]["file"]).is_file())
 
-        run = subprocess.run([ROX, "--check-catalog", str(site)], capture_output=True, text=True)
+        run = subprocess.run([ROX, "--check-addons", str(site)], capture_output=True, text=True)
         report = json.loads(run.stdout)
         self.assertTrue(report["ok"], report)
         self.assertEqual(report["packages"], 1)
@@ -1290,109 +1290,109 @@ class Build(unittest.TestCase):
 @needs_rox
 class PinnedPublish(unittest.TestCase):
     def setUp(self):
-        self.catalogue = Catalogue(self)
-        self.data = self.catalogue.entry("fixture-bars")
-        self.catalogue.entry("plain")
-        self.catalogue.pin(5, "a" * 40, [
-            self.catalogue.fetched("bars", "v1.0.0", "bars.roxr"),
-            self.catalogue.fetched("plain", "v1.0.0", "plain.roxw"),
+        self.addons = Addons(self)
+        self.data = self.addons.entry("fixture-bars")
+        self.addons.entry("plain")
+        self.addons.pin(5, "a" * 40, [
+            self.addons.fetched("bars", "v1.0.0", "bars.roxr"),
+            self.addons.fetched("plain", "v1.0.0", "plain.roxw"),
         ])
 
     def test_an_unchanged_asset_is_published(self):
-        code, err = self.catalogue.run("publish", *self.catalogue.merged((5, "a" * 40)))
+        code, err = self.addons.run("publish", *self.addons.merged((5, "a" * 40)))
         self.assertEqual(code, 0, err)
-        self.assertEqual(sorted(self.catalogue.lock["packages"]), [BARS, PLAIN])
-        self.assertEqual(self.catalogue.held, "")
+        self.assertEqual(sorted(self.addons.lock["packages"]), [BARS, PLAIN])
+        self.assertEqual(self.addons.held, "")
 
     def test_an_asset_changed_after_review_is_held_and_the_rest_publish(self):
-        catalogue = self.catalogue
-        reviewed = catalogue.fetched("bars", "v1.0.0", "bars.roxr")["sha256"]
-        shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxr"), catalogue.asset("bars", "v1.0.0", "bars.roxr"))
+        addons = self.addons
+        reviewed = addons.fetched("bars", "v1.0.0", "bars.roxr")["sha256"]
+        shutil.copy(addons.asset("bars", "v1.1.0", "bars.roxr"), addons.asset("bars", "v1.0.0", "bars.roxr"))
 
-        code, err = catalogue.run("publish", *catalogue.merged((5, "a" * 40)))
+        code, err = addons.run("publish", *addons.merged((5, "a" * 40)))
         self.assertEqual(code, 0, err)
-        self.assertEqual(sorted(catalogue.lock["packages"]), [PLAIN])
-        self.assertIn("the release asset changed after review: pull request #5 reviewed sha256 " + reviewed, catalogue.held)
+        self.assertEqual(sorted(addons.lock["packages"]), [PLAIN])
+        self.assertIn("the release asset changed after review: pull request #5 reviewed sha256 " + reviewed, addons.held)
 
-        self.assertEqual(catalogue.run("site")[0], 0)
-        self.assertEqual([p["id"] for p in catalogue.index()["packages"]], [fid("plain")])
+        self.assertEqual(addons.run("site")[0], 0)
+        self.assertEqual([p["id"] for p in addons.index()["packages"]], [fid("plain")])
 
     def test_a_pin_for_another_head_is_no_pin(self):
-        code, err = self.catalogue.run("publish", *self.catalogue.merged((5, "b" * 40)))
+        code, err = self.addons.run("publish", *self.addons.merged((5, "b" * 40)))
         self.assertEqual(code, 0, err)
-        self.assertEqual(self.catalogue.lock["packages"], {})
-        self.assertIn("no review pinned it", self.catalogue.held)
+        self.assertEqual(self.addons.lock["packages"], {})
+        self.assertIn("no review pinned it", self.addons.held)
 
     def test_a_held_version_holds_every_newer_one(self):
-        catalogue = self.catalogue
-        shutil.copy(catalogue.asset("bars", "v1.1.0", "bars.roxr"), catalogue.asset("bars", "v1.0.0", "bars.roxr"))
+        addons = self.addons
+        shutil.copy(addons.asset("bars", "v1.1.0", "bars.roxr"), addons.asset("bars", "v1.0.0", "bars.roxr"))
         self.data["versions"].insert(0, {"tag": "v1.1.0", "asset": "bars.roxr"})
-        catalogue.write_entry(self.data)
+        addons.write_entry(self.data)
 
-        code, err = catalogue.run("publish", *catalogue.merged((5, "a" * 40)))
+        code, err = addons.run("publish", *addons.merged((5, "a" * 40)))
         self.assertEqual(code, 0, err)
-        self.assertNotIn(BARS, catalogue.lock["packages"])
-        self.assertIn("an older new version, v1.0.0, is held", catalogue.held)
+        self.assertNotIn(BARS, addons.lock["packages"])
+        self.assertIn("an older new version, v1.0.0, is held", addons.held)
 
 
 @needs_rox
 class SameId(unittest.TestCase):
     # plain and tones each get a renderer with the same id, from the same repository.
     def setUp(self):
-        catalogue = self.catalogue = Catalogue(self)
-        catalogue.entry("plain")
-        catalogue.entry("tones")
+        addons = self.addons = Addons(self)
+        addons.entry("plain")
+        addons.entry("tones")
 
-        picture = zipfile.ZipFile(catalogue.asset("bars", "v1.0.0", "bars.roxr")).read("previews/bars.png")
+        picture = zipfile.ZipFile(addons.asset("bars", "v1.0.0", "bars.roxr")).read("previews/bars.png")
         for repo in ("plain", "tones"):
             manifest = renderer_manifest(fid(repo), {"script": {"path": "r.py", "interpreter": "python3"}},
                                          name=f"{repo} renderer", previews=[{"file": "previews/dark.png"}])
-            catalogue.package(repo, manifest, {"r.py": "print()", "previews/dark.png": picture})
+            addons.package(repo, manifest, {"r.py": "print()", "previews/dark.png": picture})
 
         self.names = [PLAIN, f"renderer/{fid('plain')}", f"plugin/{fid('tones')}", f"renderer/{fid('tones')}"]
         self.claimed = [
-            catalogue.fetched("plain", "v1.0.0", "plain.roxw"),
-            catalogue.fetched("plain", "v1.0.0", f"{fid('plain')}.roxr"),
-            catalogue.fetched("tones", "v1.0.0", "tones.roxp"),
-            catalogue.fetched("tones", "v1.0.0", f"{fid('tones')}.roxr"),
+            addons.fetched("plain", "v1.0.0", "plain.roxw"),
+            addons.fetched("plain", "v1.0.0", f"{fid('plain')}.roxr"),
+            addons.fetched("tones", "v1.0.0", "tones.roxp"),
+            addons.fetched("tones", "v1.0.0", f"{fid('tones')}.roxr"),
         ]
 
     def publish(self):
-        header = self.catalogue.pin(9, "a" * 40, self.claimed)
+        header = self.addons.pin(9, "a" * 40, self.claimed)
         self.publish_pinned()
         return header
 
     def publish_pinned(self):
-        code, err = self.catalogue.run("publish", *self.catalogue.merged((9, "a" * 40)))
+        code, err = self.addons.run("publish", *self.addons.merged((9, "a" * 40)))
         self.assertEqual(code, 0, err)
-        self.assertEqual(self.catalogue.run("site")[0], 0)
+        self.assertEqual(self.addons.run("site")[0], 0)
 
     def test_both_kinds_build_publish_pin_review_and_list_side_by_side(self):
-        catalogue = self.catalogue
+        addons = self.addons
         header = self.publish()
 
         for name in self.names:
             self.assertIn(f"`{name}`", header)
-            self.assertIn(f"## `{name}`:", catalogue.review)
-        pinned = json.loads((catalogue.pins / "9.json").read_text())["versions"]
+            self.assertIn(f"## `{name}`:", addons.review)
+        pinned = json.loads((addons.pins / "9.json").read_text())["versions"]
         self.assertEqual(sorted(f"{v['kind']}/{v['id']}" for v in pinned), sorted(self.names))
-        self.assertEqual(catalogue.held, "")
+        self.assertEqual(addons.held, "")
 
-        lock = catalogue.lock["packages"]
+        lock = addons.lock["packages"]
         self.assertEqual(sorted(lock), sorted(self.names))
         files = [v["file"] for name in self.names for v in lock[name]["versions"]]
         self.assertEqual(len(set(files)), 4)
-        self.assertTrue(all((catalogue.dir / "published" / "files" / f).is_file() for f in files))
+        self.assertTrue(all((addons.dir / "published" / "files" / f).is_file() for f in files))
 
-        current = catalogue.dir / "current"
+        current = addons.dir / "current"
         current.mkdir()
-        adopt(current, catalogue.dir / "published", pins.select(catalogue.pins, [{"number": 9, "head": "a" * 40}]))
+        adopt(current, addons.dir / "published", pins.select(addons.pins, [{"number": 9, "head": "a" * 40}]))
         self.assertEqual(sorted(json.loads((current / "lock.json").read_text())["packages"]), sorted(self.names))
         for kind in ("workspace", "renderer"):
             self.assertEqual(len(list((current / "previews" / kind / fid("plain")).glob("*/dark.png"))), 1)
 
-        site = catalogue.dir / "_site"
-        index = catalogue.index()["packages"]
+        site = addons.dir / "_site"
+        index = addons.index()["packages"]
         self.assertEqual(sorted(f"{p['kind']}/{p['id']}" for p in index), sorted(self.names))
         for repo in ("plain", "tones"):
             shared = {p["kind"]: p for p in index if p["id"] == fid(repo)}
@@ -1416,24 +1416,24 @@ class SameId(unittest.TestCase):
         self.assertEqual(sorted(ids), sorted(name.replace("/", "-") for name in self.names))
 
     def test_a_pin_for_one_kind_publishes_nothing_of_the_other(self):
-        catalogue = self.catalogue
+        addons = self.addons
         # The reviewed pull request held only the renderers; the other two came in unreviewed.
-        others = [json.loads(catalogue.entry_path(*name.split("/")).read_text()) for name in (PLAIN, f"plugin/{fid('tones')}")]
+        others = [json.loads(addons.entry_path(*name.split("/")).read_text()) for name in (PLAIN, f"plugin/{fid('tones')}")]
         for data in others:
-            catalogue.drop_entry(f"{data['kind']}/{data['id']}")
+            addons.drop_entry(f"{data['kind']}/{data['id']}")
         self.claimed = [c for c in self.claimed if c["kind"] == "renderer"]
-        self.assertIn("Pinned for publishing", catalogue.pin(9, "a" * 40, self.claimed))
+        self.assertIn("Pinned for publishing", addons.pin(9, "a" * 40, self.claimed))
         for data in others:
-            catalogue.write_entry(data)
+            addons.write_entry(data)
         self.publish_pinned()
 
-        self.assertEqual(sorted(catalogue.lock["packages"]), [f"renderer/{fid('plain')}", f"renderer/{fid('tones')}"])
-        self.assertIn(f"`{PLAIN}` `v1.0.0` `plain.roxw`: `no review pinned it", catalogue.held)
-        self.assertIn(f"`plugin/{fid('tones')}` `v1.0.0` `tones.roxp`: `no review pinned it", catalogue.held)
+        self.assertEqual(sorted(addons.lock["packages"]), [f"renderer/{fid('plain')}", f"renderer/{fid('tones')}"])
+        self.assertIn(f"`{PLAIN}` `v1.0.0` `plain.roxw`: `no review pinned it", addons.held)
+        self.assertIn(f"`plugin/{fid('tones')}` `v1.0.0` `tones.roxp`: `no review pinned it", addons.held)
 
     def test_both_kinds_read_back_through_rox(self):
         self.publish()
-        run = subprocess.run([ROX, "--check-catalog", str(self.catalogue.dir / "_site")], capture_output=True, text=True)
+        run = subprocess.run([ROX, "--check-addons", str(self.addons.dir / "_site")], capture_output=True, text=True)
         report = json.loads(run.stdout)
         self.assertTrue(report["ok"], report)
         self.assertEqual(report["packages"], 4)

@@ -27,14 +27,14 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq libasound2t64 libxcb1 libxkbcommon0 libxkbcommon-x11-0
           # Keep on its own line: inside `echo "$(...)"` a refusal would be swallowed.
-          rox=$(python3 -m catalog rox)
+          rox=$(python3 -m addons rox)
           echo "ROX=$rox" >> "$GITHUB_ENV"
 
       - name: Check the entries
-        run: python3 -m catalog check --rox "$ROX" --review build/review/review.md --fetched build/review/fetched.json --recheck
+        run: python3 -m addons check --rox "$ROX" --review build/review/review.md --fetched build/review/fetched.json --recheck
 
       - name: Unit tests
-        run: python3 -m unittest tests.test_catalog
+        run: python3 -m unittest tests.test_addons
 
       - name: Keep the review
         if: always()

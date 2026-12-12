@@ -9,7 +9,7 @@ from .entries import Refused, split_source
 
 TIMEOUT = 60
 MAX_REDIRECTS = 5
-USER_AGENT = "rox-catalog-build"
+USER_AGENT = "rox-addons-build"
 
 
 def asset_url(forges, source, tag, asset):
@@ -46,7 +46,7 @@ def check_hop(url, hosts, loopback=False):
 
     where = parts.netloc if local else parts.hostname
     if where not in hosts:
-        raise Refused(f"{url} is on {where}, which the forge's hosts in catalog.json don't name")
+        raise Refused(f"{url} is on {where}, which the forge's hosts in addons.json don't name")
 
 
 class _Hops(urllib.request.HTTPRedirectHandler):

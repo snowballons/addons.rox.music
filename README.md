@@ -27,11 +27,11 @@ The listing rox's Add-ons window installs from: workspaces, renderers, plugins a
 Requires Python 3.11 or newer and a rox build that has `rox --check` and reads `.roxr` files.
 
 ```sh
-python3 -m catalog check   --rox <rox> --assets <folder> --review build/review.md
-python3 -m catalog publish --rox <rox> --assets <folder>
-python3 -m catalog site
+python3 -m addons check   --rox <rox> --assets <folder> --review build/review.md
+python3 -m addons publish --rox <rox> --assets <folder>
+python3 -m addons site
 python3 -m http.server --directory _site
-ROX=<rox> python3 -m unittest tests.test_catalog
+ROX=<rox> python3 -m unittest tests.test_addons
 ```
 
 `--assets` reads releases from `<folder>/<forge>/<owner>/<repo>/<tag>/<asset>` instead of the network.

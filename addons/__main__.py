@@ -77,7 +77,7 @@ def given_pins(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="python3 -m catalog")
+    parser = argparse.ArgumentParser(prog="python3 -m addons")
     parser.add_argument("command", choices=["check", "publish", "site", "rox", "adopt", "pin", "export"])
     parser.add_argument("--root", default=ROOT, type=Path, help="the repository to build from")
     parser.add_argument("--published", type=Path, help="the published folder (default: <root>/published)")
@@ -98,7 +98,7 @@ def main(argv=None):
     parser.add_argument("--header", type=Path, help="pin: write the words above the review here")
     parser.add_argument("--changed", type=Path, help="pin: the pull request's changed paths, one a line")
     parser.add_argument("--rev", help="export: the commit to read entries from")
-    parser.add_argument("--repository", help="site: the repository the build runs in, which catalog.json has to name")
+    parser.add_argument("--repository", help="site: the repository the build runs in, which addons.json has to name")
     args = parser.parse_args(argv)
 
     root = args.root
@@ -135,7 +135,7 @@ def main(argv=None):
     if args.command == "site":
         problems += store.verify()
         if args.repository and args.repository.rstrip("/") != config.repository.rstrip("/"):
-            problems.append(f"catalog.json names the repository {config.repository}, and this build runs in {args.repository}")
+            problems.append(f"addons.json names the repository {config.repository}, and this build runs in {args.repository}")
         if problems:
             return fail(problems)
         index = build_site(config, entries, store, args.out or root / "_site")

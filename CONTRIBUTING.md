@@ -13,7 +13,7 @@ An entry is `entries/<kind>/<id>.json`, checked against [`schema/entry.schema.js
 | `name` | yes | Shown in the listing, up to 64 characters |
 | `summary` | yes | One line, up to 140 characters |
 | `tags` | no | Up to 8 lowercase words |
-| `source` | yes | `<forge>:<owner>/<repo>`, a forge from `catalog.json` |
+| `source` | yes | `<forge>:<owner>/<repo>`, a forge from `addons.json` |
 | `homepage` | no | An https link. Defaults to the package's own website |
 | `versions` | yes | Newest first |
 | `versions[].tag` | yes | The release tag |
@@ -34,11 +34,11 @@ The listing shows the package's own version string, or the tag minus a leading `
 
 ## What gets an entry refused
 
-Limits are the `policy` defaults in `catalog.json`.
+Limits are the `policy` defaults in `addons.json`.
 
 - The schema rejects it, or it isn't a plain file at `entries/<kind>/<id>.json` for its own kind and id.
 - An asset's extension isn't its kind's.
-- `source` names a forge `catalog.json` doesn't list, or an owner or repository of `.` or `..`.
+- `source` names a forge `addons.json` doesn't list, or an owner or repository of `.` or `..`.
 - The asset can't be fetched.
 - `rox --check` refuses the file or reads it as another kind.
 - A renderer's or plugin's manifest id isn't its `id`.
@@ -83,7 +83,7 @@ On a merge, a version is published only when the file fetched then has the hash 
 
 ## The rox pin
 
-Packages are checked with the rox build pinned in `catalog.json`:
+Packages are checked with the rox build pinned in `addons.json`:
 
 ```json
 "rox": {
@@ -105,7 +105,7 @@ When rox cuts a release:
    and `binary` to `rox-X.Y.Z-linux-x86_64/rox`.
 4. When it's the first release that reads `.roxr` files, raise `policy.min_rox` to `X.Y.Z`
    as well. An older rox can't open a renderer in the Add-ons listing.
-5. Run `python3 -m catalog rox` and open a pull request with the change. Its check runs
+5. Run `python3 -m addons rox` and open a pull request with the change. Its check runs
    on the new pin.
 
 To pin a commit of rox that has no release:
@@ -113,8 +113,8 @@ To pin a commit of rox that has no release:
 1. Run the Build rox workflow from the Actions tab with the commit's full sha. It builds the
    tarball the way rox's release does, runs the unit tests with it, and attaches it with
    `SHA256SUMS.txt` to a prerelease in this repository tagged `rox-<first 12 of the sha>`.
-2. Paste the `rox` block from the run's summary into `catalog.json`.
-3. Run `python3 -m catalog rox` and open a pull request with the change.
+2. Paste the `rox` block from the run's summary into `addons.json`.
+3. Run `python3 -m addons rox` and open a pull request with the change.
 
 When rox cuts a release, pin it with the steps above.
 
@@ -122,7 +122,7 @@ When rox cuts a release, pin it with the steps above.
 
 In a fork:
 
-- In `catalog.json`, set `origin` to your https host with no path. The build writes it to `CNAME`.
+- In `addons.json`, set `origin` to your https host with no path. The build writes it to `CNAME`.
 - Set `repository` to the fork. The publish workflow refuses a site whose `repository` isn't the one it runs in.
 - Set `title`, `forges`, `policy` and `rox` to suit. `policy.unconfined` set to `"refuse"` lists nothing that runs outside the sandbox.
 - Empty `entries/` and `removed.json`, or keep what you want listed.

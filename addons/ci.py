@@ -23,7 +23,7 @@ def get_rox(config, into):
     missing = [name for name in ("version", "url", "sha256", "binary") if not pin.get(name)]
     if missing:
         raise Refused(
-            f"catalog.json pins no rox release (rox.{', rox.'.join(missing)} empty). The build checks every package "
+            f"addons.json pins no rox release (rox.{', rox.'.join(missing)} empty). The build checks every package "
             "with the pinned rox, and that has to be a release that has --check and reads .roxr files; "
             "CONTRIBUTING.md says how to set the pin"
         )
@@ -35,7 +35,7 @@ def get_rox(config, into):
 
     digest = sha256_of(archive)
     if digest != pin["sha256"]:
-        raise Refused(f"the rox download's sha256 is {digest}, and catalog.json pins {pin['sha256']}")
+        raise Refused(f"the rox download's sha256 is {digest}, and addons.json pins {pin['sha256']}")
 
     out = into / "rox"
     try:
@@ -60,7 +60,7 @@ def pinned_member(tar, name):
     except KeyError:
         tops = sorted({m.name.removeprefix("./").split("/", 1)[0] for m in tar.getmembers()})
         raise Refused(
-            f"the rox download has no {name} (rox.binary in catalog.json); its top level holds {', '.join(tops) or 'nothing'}"
+            f"the rox download has no {name} (rox.binary in addons.json); its top level holds {', '.join(tops) or 'nothing'}"
         ) from None
 
     # extractfile follows a link to whatever member it names, so only a regular file is read.

@@ -50,7 +50,7 @@ jobs:
       - name: Read its entries and what's published
         run: |
           git fetch -q --depth=1 origin "$HEAD"
-          python3 -m catalog export --rev "$HEAD" --entries build/pr-entries
+          python3 -m addons export --rev "$HEAD" --entries build/pr-entries
           if git fetch -q --depth=1 origin published; then
             git worktree add -q published FETCH_HEAD
           else
@@ -65,7 +65,7 @@ jobs:
 
       - name: Pin what it fetches
         run: |
-          python3 -m catalog pin --entries build/pr-entries --published published \
+          python3 -m addons pin --entries build/pr-entries --published published \
             --claimed build/untrusted/fetched.json --pr "$PR" --head "$HEAD" \
             --pins reviews/pins --header build/header.md --changed build/changed.txt
 

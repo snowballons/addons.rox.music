@@ -55,7 +55,7 @@ def read_json(path):
 
 
 def load_config(root):
-    data = read_json(Path(root) / "catalog.json")
+    data = read_json(Path(root) / "addons.json")
     return Config(
         title=data["title"],
         origin=data["origin"].rstrip("/"),

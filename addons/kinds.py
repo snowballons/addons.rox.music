@@ -10,7 +10,7 @@ class Kind:
     runs: bool
 
 
-# rox's own table: rox_package::kind::Kind, and Kind::ext in rox-net's catalog client.
+# rox's own table: rox_package::kind::Kind, and Kind::ext in rox-net's add-ons client.
 KINDS = {
     "workspace": Kind("workspace", "roxw", "workspace.json", runs=False),
     "renderer": Kind("renderer", "roxr", "renderer.json", runs=True),
