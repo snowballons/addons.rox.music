@@ -198,7 +198,7 @@ def write_review(config, plan):
         head = f"## {name}: {lit(entry.data['name'])}, a {entry.kind} ({what})"
         sections.append("\n\n".join([head] + (parts or ["No new version."])))
 
-    out = ["# Catalogue review"]
+    out = ["# Add-ons review"]
     if plan.problems:
         out += ["## The build refuses this change", "\n".join(f"- {lit(problem)}" for problem in plan.problems)]
     if careful:

@@ -79,7 +79,7 @@ def given_pins(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python3 -m catalog")
     parser.add_argument("command", choices=["check", "publish", "site", "rox", "adopt", "pin", "export"])
-    parser.add_argument("--root", default=ROOT, type=Path, help="the catalogue's repository")
+    parser.add_argument("--root", default=ROOT, type=Path, help="the repository to build from")
     parser.add_argument("--published", type=Path, help="the published folder (default: <root>/published)")
     parser.add_argument("--rox", type=Path, help="a rox binary with --check")
     parser.add_argument("--assets", type=Path, help="read release assets from this folder, offline")

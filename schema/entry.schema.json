@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "A catalogue entry",
+  "title": "An entry in rox add-ons",
   "type": "object",
   "required": ["id", "kind", "name", "summary", "source", "versions"],
   "additionalProperties": false,

@@ -72,7 +72,7 @@ The review comment has:
 
 - The pin: the files and hashes the base repository fetched itself, which are what gets published. When the pull request changes anything outside `entries/`, `pending/` and `removed.json`, its own code wrote the review below the pin.
 - "Needs a careful look": leaving the sandbox, a new ask, folder, program, need or shader, something new rox sends it, a source move, `allow_unconfined` changing, or a published asset that changed since.
-- "Notes": a version string that differs from its tag, or a need the catalogue doesn't list.
+- "Notes": a version string that differs from its tag, or a need that isn't in the Add-ons listing.
 - Each new version's file, hash, asks, consent card, builds, shaders, previews and description.
 
 Read the consent card as a user will, and check the package does what its description says. A shader in a workspace or object runs on the GPU.
@@ -104,7 +104,7 @@ When rox cuts a release:
 3. Set `version` to `X.Y.Z`, `url` to the tarball's download link, `sha256` to the hash
    and `binary` to `rox-X.Y.Z-linux-x86_64/rox`.
 4. When it's the first release that reads `.roxr` files, raise `policy.min_rox` to `X.Y.Z`
-   as well. An older rox can't open a renderer this catalogue lists.
+   as well. An older rox can't open a renderer in the Add-ons listing.
 5. Run `python3 -m catalog rox` and open a pull request with the change. Its check runs
    on the new pin.
 

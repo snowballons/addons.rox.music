@@ -1033,7 +1033,7 @@ class Build(unittest.TestCase):
         catalogue.policy(unconfined="refuse")
         code, err = catalogue.run("check")
         self.assertEqual(code, 1)
-        self.assertIn("this catalogue doesn't list that", err)
+        self.assertIn("nothing that does is listed here", err)
 
     def test_an_oversized_file_is_refused(self):
         catalogue = Catalogue(self)
@@ -1162,7 +1162,7 @@ class Build(unittest.TestCase):
 
         self.assertEqual(catalogue.run("publish")[0], 0)
         self.assertNotIn(f"needs `{BARS}`", catalogue.review)
-        self.assertIn(f"needs `{other}`, which this catalogue doesn't list", catalogue.review)
+        self.assertIn(f"needs `{other}`, which isn't listed here", catalogue.review)
 
         self.assertEqual(catalogue.run("site")[0], 0)
         plain = next(p for p in catalogue.index()["packages"] if p["kind"] == "workspace")

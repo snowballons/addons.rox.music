@@ -1,6 +1,6 @@
-# rox catalogue
+# rox add-ons
 
-The catalogue rox's Catalog window installs from: workspaces, renderers, plugins and objects. Authors list a release from their own repository with a pull request, and the build checks the file with rox before publishing it.
+The listing rox's Add-ons window installs from: workspaces, renderers, plugins and objects. Authors list a release from their own repository with a pull request, and the build checks the file with rox before publishing it.
 
 ## Getting a package listed
 

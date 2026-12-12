@@ -15,7 +15,7 @@ USER_AGENT = "rox-catalog-build"
 def asset_url(forges, source, tag, asset):
     forge, owner, repo = split_source(source)
     if forge not in forges:
-        raise Refused(f"{source}: this catalogue doesn't fetch from {forge}; it knows {', '.join(sorted(forges))}")
+        raise Refused(f"{source}: the build doesn't fetch from {forge}; it knows {', '.join(sorted(forges))}")
 
     return forges[forge]["release_asset"].format(owner=owner, repo=repo, tag=tag, asset=asset)
 

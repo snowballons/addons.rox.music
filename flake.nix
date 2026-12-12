@@ -1,5 +1,5 @@
 {
-  description = "The static catalogue rox installs workspaces, renderers, plugins and objects from";
+  description = "The static add-ons listing rox installs workspaces, renderers, plugins and objects from";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

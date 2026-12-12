@@ -87,7 +87,7 @@ def make_plan(config, entries, removed, store, rox_path, scratch, assets=None, r
             for need in added.report.get("requires", []):
                 if need not in entries:
                     change.notes.append(
-                        f"{lit(added.version)} needs {lit(need)}, which this catalogue doesn't list, so rox can't offer it"
+                        f"{lit(added.version)} needs {lit(need)}, which isn't listed here, so rox can't offer it"
                     )
 
     problems.extend(site_budget(policy, entries, store, changes))
@@ -197,7 +197,7 @@ def plan_entry(context, entry, recheck):
             if sha256_of(again) != version["sha256"]:
                 change.warnings.append(
                     f"{version['tag']}: the release asset {version['asset']} changed after it was published; "
-                    "the catalogue keeps serving the copy it published"
+                    "the site keeps serving the copy it published"
                 )
 
     if not change.first and not change.new and not change.moved_from and not change.allow_set and not change.warnings:
@@ -240,8 +240,8 @@ def check_version(context, entry, version, previous_file, say):
         why = report.get("refused") or ""
         if why.startswith("no build for "):
             why += (
-                f"; rox loads only the native build for the platform it runs on, and this catalogue's "
-                f"check runs on {native.here()}, so a native package needs a {native.here()} build to be listed"
+                f"; rox loads only the native build for the platform it runs on, and the check here "
+                f"runs on {native.here()}, so a native package needs a {native.here()} build to be listed"
             )
         say(f"{label}: rox refuses it: {why}")
         return None
@@ -272,12 +272,12 @@ def check_version(context, entry, version, previous_file, say):
 
     for need in report.get("requires", []):
         if kinds.split(need) is None:
-            refuse("it requires something that isn't a <kind>/<id>, and rox would drop it from the Catalog")
+            refuse("it requires something that isn't a <kind>/<id>, and rox would drop it from the Add-ons window")
             break
 
     if runs_unconfined(report):
         if policy.get("unconfined") == "refuse":
-            refuse("rox's check says it runs outside rox's sandbox, and this catalogue doesn't list that")
+            refuse("rox's check says it runs outside rox's sandbox, and nothing that does is listed here")
         elif not entry.data.get("allow_unconfined"):
             refuse("rox's check says it runs outside rox's sandbox; a maintainer lists that by setting allow_unconfined")
 

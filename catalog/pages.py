@@ -73,7 +73,7 @@ def frame(config, root, title, description, body, script=False):
 <header class="top">
 <div class="bar">
 <a class="brand" href="{MAIN_SITE}">rox</a>
-<a class="here" href="{root}">Catalogue</a>
+<a class="here" href="{root}">Add-ons</a>
 <nav>{nav}<a href="{root}#add">Add yours</a><a href="{repo}">Repository</a></nav>
 </div>
 </header>
@@ -82,7 +82,7 @@ def frame(config, root, title, description, body, script=False):
 </main>
 <footer>
 <p>Every file here was reviewed before it was listed, and belongs to its author.</p>
-<p><a href="{MAIN_SITE}">rox.music</a> <a href="{repo}">The catalogue's repository</a></p>
+<p><a href="{MAIN_SITE}">rox.music</a> <a href="{repo}">The add-ons repository</a></p>
 </footer>
 </body>
 </html>
@@ -118,7 +118,7 @@ def listing_page(config, listing):
     )
     find = (
         '<div class="find" hidden>'
-        '<input type="search" id="q" placeholder="Search the catalogue" aria-label="Search the catalogue">'
+        '<input type="search" id="q" placeholder="Search add-ons" aria-label="Search add-ons">'
         f'<div class="chips">{chips}</div>'
         '<p class="count muted" aria-live="polite"></p>'
         "</div>"
@@ -132,7 +132,7 @@ def listing_page(config, listing):
 <section id="add"><h2>Getting something in</h2>
 <ol>
 <li>Attach the package's file to a release in your own repository: {files_words()}.</li>
-<li>Add <code>entries/&lt;kind&gt;/&lt;id&gt;.json</code> naming that release, in a pull request to <a href="{repo}">the catalogue's repository</a>.</li>
+<li>Add <code>entries/&lt;kind&gt;/&lt;id&gt;.json</code> naming that release, in a pull request to <a href="{repo}">the add-ons repository</a>.</li>
 <li>A maintainer reviews the check's report and merges it.</li>
 </ol>
 <p>The rules are in CONTRIBUTING.md in the repository.</p>
@@ -205,7 +205,7 @@ def package_page(config, summary, record, repo, report, listed):
     tags = "".join(f'<span class="tag">{e(tag)}</span>' for tag in summary.get("tags", []))
 
     parts = [
-        f'<p class="crumb"><a href="{root}">Catalogue</a> / <a href="{root}#{kind}">{e(section)}</a></p>',
+        f'<p class="crumb"><a href="{root}">Add-ons</a> / <a href="{root}#{kind}">{e(section)}</a></p>',
         f"<h1>{e(summary['name'])}</h1>",
         f'<p class="muted">{e(", ".join(facts))}</p>',
         mark,
@@ -215,7 +215,7 @@ def package_page(config, summary, record, repo, report, listed):
         f'<a class="button" href="{e(install_link(kind, package_id))}">Install in rox</a>'
         f'<a href="{root}v1/{e(latest["file"])}" download>Download the file</a>'
         f'<span class="muted">{e(size(latest["bytes"]))}</span></p>',
-        f'<p class="muted">Install opens rox\'s Catalog on this package and needs rox {e(latest["min_rox"])} or newer. '
+        f'<p class="muted">Install opens rox\'s Add-ons window on this package and needs rox {e(latest["min_rox"])} or newer. '
         f'Without rox, <a href="{MAIN_SITE}">get it from rox.music</a>.</p>',
         gallery(record, root),
         prose(record.get("description", "")),
@@ -301,10 +301,10 @@ def missing_page(config):
     # Served for any path, so its links can't be relative.
     body = (
         "<h1>Nothing here</h1>"
-        '<p class="lead">This page isn\'t in the catalogue. A package that was listed may have been taken down.</p>'
-        '<p><a href="/">Back to the catalogue</a></p>'
+        '<p class="lead">There\'s no add-on at this address. One that was listed may have been taken down.</p>'
+        '<p><a href="/">Back to Add-ons</a></p>'
     )
-    return frame(config, "/", f"Not found - {config.title}", "This page isn't in the catalogue.", body)
+    return frame(config, "/", f"Not found - {config.title}", "There's no add-on at this address.", body)
 
 
 # ── Words ──
