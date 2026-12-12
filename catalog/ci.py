@@ -1,8 +1,10 @@
+import gzip
 import json
 import re
 import shutil
 import subprocess
 import tarfile
+import zlib
 from pathlib import Path
 
 from . import kinds, rox
@@ -35,13 +37,14 @@ def get_rox(config, into):
     if digest != pin["sha256"]:
         raise Refused(f"the rox download's sha256 is {digest}, and catalog.json pins {pin['sha256']}")
 
-    with tarfile.open(archive) as tar:
-        source = tar.extractfile(tar.getmember(pin["binary"]))
-        if source is None:
-            raise Refused(f"{pin['binary']} in the rox download isn't a file")
-        out = into / "rox"
-        with open(out, "wb") as sink:
-            shutil.copyfileobj(source, sink)
+    out = into / "rox"
+    try:
+        with tarfile.open(archive) as tar:
+            source = tar.extractfile(pinned_member(tar, pin["binary"]))
+            with open(out, "wb") as sink:
+                shutil.copyfileobj(source, sink)
+    except (tarfile.TarError, gzip.BadGzipFile, EOFError, zlib.error) as e:
+        raise Refused(f"the rox download isn't a tarball that reads: {e}") from None
     out.chmod(0o755)
 
     why = rox.predates_roxr(out, into / "probe")
@@ -49,6 +52,22 @@ def get_rox(config, into):
         raise Refused(rox.predates(f"the pinned rox ({pin['version']})", why))
 
     return out
+
+
+def pinned_member(tar, name):
+    try:
+        member = tar.getmember(name)
+    except KeyError:
+        tops = sorted({m.name.removeprefix("./").split("/", 1)[0] for m in tar.getmembers()})
+        raise Refused(
+            f"the rox download has no {name} (rox.binary in catalog.json); its top level holds {', '.join(tops) or 'nothing'}"
+        ) from None
+
+    # extractfile follows a link to whatever member it names, so only a regular file is read.
+    if not member.isfile():
+        raise Refused(f"{name} in the rox download isn't a plain file")
+
+    return member
 
 
 def adopt(current, proposed, pins=None):

@@ -8,6 +8,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import unittest
@@ -15,7 +16,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from catalog import kinds, native, pins, rox
+from catalog import ci, kinds, native, pins, rox
 from catalog.__main__ import hostile, main
 from catalog.ci import adopt, export_entries
 from catalog.entries import Entry, Refused, author_of, load_entries, load_removed, load_schema, unauthored, validate
@@ -462,6 +463,62 @@ class RoxPin(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("catalog.json pins no rox release", err)
         self.assertIn("has --check and reads .roxr files", err)
+
+    def pin_download(self, catalogue, binary, data):
+        # Pins data as the release, hash and all, and serves it in place of the download.
+        release = catalogue.dir / "release.tar.gz"
+        release.write_bytes(data)
+
+        path = catalogue.dir / "catalog.json"
+        config = json.loads(path.read_text())
+        config["rox"] = {
+            "version": "2.0.0",
+            "url": "https://github.com/zealsprince/rox/releases/download/v2.0.0/rox-2.0.0-linux-x86_64.tar.gz",
+            "sha256": sha256(release),
+            "binary": binary,
+        }
+        path.write_text(json.dumps(config))
+
+        served = lambda url, hosts, cap, out: shutil.copyfile(release, out)
+        with mock.patch.object(ci, "download", side_effect=served):
+            return catalogue.run("rox")
+
+    def test_a_binary_path_the_tarball_lacks_is_refused_with_its_top_folder(self):
+        data = tarball({"rox-2.0.0-linux-x86_64/rox": b"#!/bin/sh\n"})
+        code, err = self.pin_download(Catalogue(self), "rox-v2.0.0-linux-x86_64/rox", data)
+        self.assertEqual(code, 1)
+        self.assertIn("refused: the rox download has no rox-v2.0.0-linux-x86_64/rox", err)
+        self.assertIn("its top level holds rox-2.0.0-linux-x86_64", err)
+
+    def test_a_binary_that_is_a_link_is_refused_without_following_it(self):
+        catalogue = Catalogue(self)
+        data = tarball({"rox-2.0.0-linux-x86_64/other": b"#!/bin/sh\n"}, links={"rox-2.0.0-linux-x86_64/rox": "other"})
+        code, err = self.pin_download(catalogue, "rox-2.0.0-linux-x86_64/rox", data)
+        self.assertEqual(code, 1)
+        self.assertIn("rox-2.0.0-linux-x86_64/rox in the rox download isn't a plain file", err)
+        self.assertFalse((catalogue.dir / "build" / "rox" / "rox").exists())
+
+    def test_a_download_that_isnt_a_tarball_is_refused(self):
+        code, err = self.pin_download(Catalogue(self), "rox-2.0.0-linux-x86_64/rox", b"not a tarball\n")
+        self.assertEqual(code, 1)
+        self.assertIn("the rox download isn't a tarball that reads", err)
+
+
+def tarball(files, links=None):
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        for name, data in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+
+        for name, target in (links or {}).items():
+            info = tarfile.TarInfo(name)
+            info.type = tarfile.SYMTYPE
+            info.linkname = target
+            tar.addfile(info)
+
+    return buffer.getvalue()
 
 
 class KindFromReport(unittest.TestCase):
