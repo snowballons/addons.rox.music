@@ -180,6 +180,11 @@ def with_requires(path, needs):
             out.writestr(name, data)
 
 
+def check_site(site):
+    # A rox that doesn't know the flag starts the app and never returns, so the wait is capped.
+    return subprocess.run([ROX, "--check-addons", str(site)], capture_output=True, text=True, timeout=120)
+
+
 def outside_code(text):
     text = re.sub(r"(?ms)^(`{3,})[^\n]*\n.*?^\1\s*$", "", text)
     return re.sub(r"(`+)(?!`).*?(?<!`)\1(?!`)", "", text)
@@ -798,7 +803,7 @@ class Build(unittest.TestCase):
         self.assertEqual(tones["source"], "github:rox-fixtures/tones")
         self.assertEqual(tones["source_url"], "https://github.com/rox-fixtures/tones")
 
-        run = subprocess.run([ROX, "--check-addons", str(addons.dir / "_site")], capture_output=True, text=True)
+        run = check_site(addons.dir / "_site")
         report = json.loads(run.stdout)
         self.assertTrue(report["ok"], report)
         self.assertEqual(report["packages"], 4)
@@ -834,7 +839,7 @@ class Build(unittest.TestCase):
         self.assertLess(page.index(f'id="renderer-{fid("asker")}"'), apart)
 
         site = addons.dir / "_site"
-        run = subprocess.run([ROX, "--check-addons", str(site)], capture_output=True, text=True)
+        run = check_site(site)
         report = json.loads(run.stdout)
         self.assertTrue(report["ok"], report)
 
@@ -844,7 +849,7 @@ class Build(unittest.TestCase):
             if package["id"] == fid("asker"):
                 package["asks"]["hosts"] = ["not a host"]
         path.write_text(json.dumps(index))
-        run = subprocess.run([ROX, "--check-addons", str(site)], capture_output=True, text=True)
+        run = check_site(site)
         report = json.loads(run.stdout)
         self.assertFalse(report["ok"])
         self.assertTrue(any(f"{fid('asker')}'s asks don't read" in problem for problem in report["problems"]), report)
@@ -1281,7 +1286,7 @@ class Build(unittest.TestCase):
         self.assertTrue(all(version["file"].endswith(".roxr") for version in record["versions"]), record)
         self.assertTrue((site / "v1" / bars["latest"]["file"]).is_file())
 
-        run = subprocess.run([ROX, "--check-addons", str(site)], capture_output=True, text=True)
+        run = check_site(site)
         report = json.loads(run.stdout)
         self.assertTrue(report["ok"], report)
         self.assertEqual(report["packages"], 1)
@@ -1433,7 +1438,7 @@ class SameId(unittest.TestCase):
 
     def test_both_kinds_read_back_through_rox(self):
         self.publish()
-        run = subprocess.run([ROX, "--check-addons", str(self.addons.dir / "_site")], capture_output=True, text=True)
+        run = check_site(self.addons.dir / "_site")
         report = json.loads(run.stdout)
         self.assertTrue(report["ok"], report)
         self.assertEqual(report["packages"], 4)
