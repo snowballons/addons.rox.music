@@ -54,10 +54,8 @@ def install_link(kind, package_id):
 
 def frame(config, root, title, description, body, script=False):
     repo = e(config.repository)
-    nav = "".join(f'<a class="page-link" href="{root}#{kind}">{e(label)}</a>' for kind, label, _ in KINDS)
     tag = f'\n<script src="{root}assets/site.js" defer></script>' if script else ""
 
-    # Laid out like rox.music's Header.svelte and Footer.svelte.
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -80,7 +78,7 @@ def frame(config, root, title, description, body, script=False):
 <a class="brand" href="{MAIN_SITE}" aria-label="rox.music">{icons.logo()}<span>rox</span></a>
 <a class="here" href="{root}">Add-ons</a>
 </div>
-<nav aria-label="Add-ons">{nav}<a href="{root}#add">Add yours</a>
+<nav aria-label="Add-ons"><a href="{root}#add">Add yours</a>
 <a class="gh" href="{repo}" aria-label="The add-ons repository on GitHub">{icons.github()}<span class="gh-label">GitHub</span></a></nav>
 </div>
 </header>
@@ -88,8 +86,7 @@ def frame(config, root, title, description, body, script=False):
 {body}
 </main>
 <footer>
-<div class="shell inner">
-<p>Every file here was reviewed before it was listed, and belongs to its author.</p>
+<div class="shell">
 <nav aria-label="Footer"><a href="{MAIN_SITE}">{icons.logo()}rox.music</a>
 <a href="{repo}">{icons.github()}The add-ons repository</a></nav>
 </div>
@@ -101,29 +98,25 @@ def frame(config, root, title, description, body, script=False):
 
 # ── The listing ──
 
-def listing_page(config, listing):
-    sections = []
+STEPS = [
+    ("tag", "Release the file", "Attach it to a release in your own repository: {files}."),
+    ("git-pull-request", "Open a pull request", "Add <code>entries/&lt;kind&gt;/&lt;id&gt;.json</code> naming that release."),
+    ("git-merge", "A maintainer merges it", "The check posts its report on the pull request, and a maintainer reads it."),
+]
 
+
+def listing_page(config, listing):
     confined = [listed for listed in listing if listed[0].get("sandbox") != "unconfined"]
     loose = [listed for listed in listing if listed[0].get("sandbox") == "unconfined"]
 
-    for kind, title, blurb in KINDS:
-        cards = [card(*listed) for listed in confined if listed[0]["kind"] == kind]
-        body = "\n".join(cards) if cards else f'<p class="empty">No {e(title.lower())} listed yet.</p>'
-        sections.append(
-            f'<section id="{kind}"><h2>{icons.kind(kind)}{e(title)}</h2><p class="muted">{e(blurb)}</p>'
-            f'<div class="grid">\n{body}\n</div></section>'
-        )
-
+    sections = [
+        section(kind, icons.kind(kind), title, blurb, [listed for listed in confined if listed[0]["kind"] == kind])
+        for kind, title, blurb in KINDS
+    ]
     if loose:
-        body = "\n".join(card(*listed) for listed in loose)
-        sections.append(
-            f'<section id="unconfined"><h2>{icons.icon("shield-off")}{e(LOOSE[0])}</h2>'
-            f'<p class="muted">{e(LOOSE[1])}</p><div class="grid">\n{body}\n</div></section>'
-        )
+        sections.append(section("unconfined", icons.icon("shield-off"), *LOOSE, loose))
 
     # Hidden until the script takes it over, so a browser without one shows no dead controls.
-    # With nothing listed there's nothing to search, so it isn't drawn at all.
     chips = '<button type="button" data-kind="" aria-pressed="true">All</button>' + "".join(
         f'<button type="button" data-kind="{kind}" aria-pressed="false">{icons.kind(kind)}{e(label)}</button>'
         for kind, label, _ in KINDS
@@ -135,31 +128,32 @@ def listing_page(config, listing):
         f'<div class="chips">{chips}</div>'
         '<p class="count muted" aria-live="polite"></p>'
         "</div>"
-    ) if listing else ""
+    )
 
-    # What everyone sees while the listing is empty, so the first thing it says
-    # is where things stand and how to change that.
-    first = (
-        ' Nothing is listed yet. If you\'ve made something, <a href="#add">here\'s how to get it in</a>.'
-        if not listing else ""
+    steps = "".join(
+        f'<li>{icons.icon(mark)}<h3>{e(title)}</h3><p>{words.format(files=files_words())}</p></li>'
+        for mark, title, words in STEPS
     )
 
     repo = e(config.repository)
-    body = f"""<h1>{e(config.title)}</h1>
-<p class="lead">Workspaces, renderers and plugins for rox, the music player. Every file here was reviewed before it was listed. Install opens the package in rox, which you can get from <a href="{MAIN_SITE}">rox.music</a>.{first}</p>
+    body = f"""<p class="lead">Workspaces, renderers and plugins for <a href="{MAIN_SITE}">rox</a>. A maintainer reviewed each one before it was listed.</p>
 {find}
 {"".join(sections)}
-<section id="add"><h2>{icons.icon("package-plus")}Getting something in</h2>
-<ol>
-<li>Attach the package's file to a release in your own repository: {files_words()}.</li>
-<li>Add <code>entries/&lt;kind&gt;/&lt;id&gt;.json</code> naming that release, in a pull request to <a href="{repo}">the add-ons repository</a>.</li>
-<li>A maintainer reviews the check's report and merges it.</li>
-</ol>
-<p>The rules are in <a href="{repo}/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> in the repository.</p>
+<section id="add"><h2>{icons.icon("package-plus")}Add yours</h2>
+<ol class="steps">{steps}</ol>
+<p class="links"><a href="{repo}/blob/main/CONTRIBUTING.md">{icons.icon("file-text")}CONTRIBUTING.md</a></p>
 </section>"""
 
     description = "Reviewed workspaces, renderers and plugins for rox, the music player."
     return frame(config, "", config.title, description, body, script=True)
+
+
+def section(name, mark, title, blurb, listed):
+    cards = "".join(card(*one) for one in listed)
+    return (
+        f'<section id="{name}"><h2>{mark}{e(title)}</h2><p class="muted">{e(blurb)}</p>'
+        f'<div class="grid">{cards}</div></section>'
+    )
 
 
 def card(summary, record, repo, report):

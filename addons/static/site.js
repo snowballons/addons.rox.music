@@ -29,12 +29,14 @@
 
     var filtering = Boolean(kind) || words.length > 0;
 
+    // A kind's own section stays up with nothing in it. A search hides what it doesn't hit.
     sections.forEach(function (section) {
       var any = Boolean(section.querySelector(".card:not([hidden])"));
-      section.hidden = filtering && !any;
+      var picked = section.id === kind && words.length === 0;
+      section.hidden = filtering && !any && !picked;
     });
 
-    count.textContent = !filtering ? "" : shown === 0 ? "Nothing matches." : shown === 1 ? "1 package" : shown + " packages";
+    count.textContent = words.length === 0 ? "" : shown === 0 ? "Nothing matches." : shown === 1 ? "1 package" : shown + " packages";
   }
 
   chips.forEach(function (chip) {

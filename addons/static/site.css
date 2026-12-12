@@ -20,15 +20,12 @@
   --text-muted: #808080;
   --gridline: #6e6e6e;
 
-  /* Not a rox.music token. Kept from this site so the unconfined mark doesn't
-     read as the amber accent. */
+  /* Not a rox.music token: the unconfined mark can't read as the accent. */
   --warn: #ff8a65;
 
   color-scheme: dark;
 }
 
-/* rox.music picks light or dark from the same media query when there's no
-   stored choice. This site has no toggle, so the query is the whole rule. */
 @media (prefers-color-scheme: light) {
   :root {
     --accent: #b07d00;
@@ -72,7 +69,6 @@
   --space-lg: 2rem;
   --space-xl: 3.5rem;
 
-  --measure: 68ch;
   --page-max: 1180px;
 }
 
@@ -118,7 +114,7 @@ code {
 
 .icon { width: 1em; height: 1em; flex: none; }
 .muted { color: var(--text-secondary); }
-.lead { font-size: var(--step-1); color: var(--text-secondary); max-width: var(--measure); }
+.lead { font-size: var(--step-1); color: var(--text-secondary); }
 
 .shell {
   width: 100%;
@@ -184,8 +180,6 @@ code {
 .gh { display: inline-flex; align-items: center; gap: 0.4rem; }
 .gh .icon { width: 17px; height: 17px; }
 
-/* As on rox.music: on narrow screens the mark carries the GitHub link, and at
-   phone widths the page links go. The sections are right below. */
 @media (max-width: 48rem) {
   .gh-label {
     position: absolute;
@@ -196,10 +190,6 @@ code {
     white-space: nowrap;
   }
 }
-@media (max-width: 40rem) {
-  .page-link { display: none; }
-}
-
 main { flex: 1 0 auto; padding-block: var(--space-xl) var(--space-lg); }
 
 footer {
@@ -209,14 +199,6 @@ footer {
   font-size: var(--step--1);
   color: var(--text-muted);
 }
-footer .inner {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-md);
-  justify-content: space-between;
-  align-items: center;
-}
-footer p { margin: 0; }
 footer nav { display: flex; flex-wrap: wrap; gap: var(--space-md); }
 footer nav a { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--text-secondary); }
 footer nav a:hover { color: var(--text-bright); }
@@ -237,16 +219,41 @@ h2 {
 }
 h2 .icon { color: var(--text-secondary); }
 
-.empty {
-  margin: var(--space-xs) 0 0;
-  padding: var(--space-md);
-  border: var(--hairline) dashed var(--border);
-  color: var(--text-secondary);
+.grid:empty::after { content: "Nothing listed yet."; color: var(--text-muted); }
+
+/* ── Add yours ── */
+
+.steps {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-md) 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--space-md);
+  counter-reset: step;
 }
+.steps li {
+  counter-increment: step;
+  position: relative;
+  padding: var(--space-md);
+  background: var(--bg-panel);
+  border: var(--hairline) solid var(--border);
+}
+.steps li::after {
+  content: counter(step);
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-md);
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+.steps .icon { width: 1.5rem; height: 1.5rem; color: var(--accent-text); }
+.steps h3 { font-size: var(--step-0); margin: var(--space-sm) 0 0.25rem; }
+.steps p { margin: 0; color: var(--text-secondary); }
 
 /* ── Search ── */
 
-.find { margin: var(--space-lg) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.find { margin: var(--space-md) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
 .find[hidden] { display: none; }
 .search { position: relative; flex: 1 1 240px; min-width: 0; }
 .search .icon {

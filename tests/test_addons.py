@@ -883,6 +883,21 @@ class Build(unittest.TestCase):
         self.assertFalse(report["ok"])
         self.assertTrue(any(f"{fid('asker')}'s asks don't read" in problem for problem in report["problems"]), report)
 
+    def test_the_listing_is_the_same_page_with_nothing_in_it(self):
+        addons = Addons(self)
+
+        def listing():
+            self.assertEqual(addons.run("publish")[0], 0)
+            self.assertEqual(addons.run("site")[0], 0)
+            return (addons.dir / "_site" / "index.html").read_text()
+
+        bare = listing()
+        addons.entry("plain")
+        full = listing()
+
+        self.assertIn('<article class="card"', full)
+        self.assertEqual(bare, re.sub(r"<article.*?</article>", "", full, flags=re.S))
+
     def test_every_package_gets_a_page_and_every_link_on_the_site_lands(self):
         addons = Addons(self)
         for name in ("plain", "fixture-bars", "tones", "asker"):
