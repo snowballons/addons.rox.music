@@ -88,9 +88,12 @@ def load_entries(root, schema, entries_dir=None):
     base = Path(entries_dir) if entries_dir else Path(root) / "entries"
     entries, problems = {}, []
 
+    *rest, last = kinds.KINDS
+    listed = f"{', '.join(rest)} and {last}"
+
     for folder in sorted(base.glob("*")):
         if folder.name not in kinds.KINDS or folder.is_symlink() or not folder.is_dir():
-            problems.append(f"{folder.name}: entries go in a folder named for their kind: {', '.join(kinds.KINDS)}")
+            problems.append(f"{folder.name}: entries go in a folder named for their kind, and the kinds listed here are {listed}")
             continue
 
         for path in sorted(folder.glob("*.json")):

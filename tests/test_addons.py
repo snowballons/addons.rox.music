@@ -282,8 +282,31 @@ class Schema(unittest.TestCase):
 
         entries, problems = load_entries(addons.dir, load_schema(REPO))
         self.assertEqual(entries, {})
-        folders = "entries go in a folder named for their kind: workspace, renderer, plugin, object"
+        folders = "entries go in a folder named for their kind, and the kinds listed here are workspace, renderer and plugin"
         self.assertEqual(problems, [f"{data['id']}.json: {folders}", f"theme: {folders}"])
+
+    def test_an_object_entry_is_refused(self):
+        addons = Addons(self)
+        data = {
+            "id": fid("now-line"), "kind": "object", "name": "Now Playing Line", "summary": "A test package.",
+            "source": "github:rox-fixtures/now-line", "versions": [{"tag": "v1.0.0", "asset": "now-line.roxo"}],
+        }
+        addons.write_entry(data)
+
+        code, err = addons.run("site")
+        self.assertEqual(code, 1)
+        self.assertIn("object: entries go in a folder named for their kind, "
+                      "and the kinds listed here are workspace, renderer and plugin", err)
+
+        # Filed under a kind the listing takes, the entry itself is refused.
+        (addons.dir / "entries" / "workspace").mkdir()
+        addons.entry_path("object", data["id"]).rename(addons.entry_path("workspace", data["id"]))
+        (addons.dir / "entries" / "object").rmdir()
+
+        code, err = addons.run("site")
+        self.assertEqual(code, 1)
+        self.assertIn(f'workspace/{data["id"]}.json: kind is one of workspace, renderer, plugin, not "object"', err)
+        self.assertIn(f'workspace/{data["id"]}.json: versions[0].asset "now-line.roxo" isn\'t in the form it takes', err)
 
     def test_hostile_text_in_an_entry_is_refused(self):
         data = self.good()
@@ -383,7 +406,7 @@ class Keys(unittest.TestCase):
 
         found = pins.select(folder, [{"number": 4, "head": "a" * 40}])
         self.assertIn(pins.key_of("renderer", fid("x"), "github:rox-fixtures/x", "v1", "x.roxr"), found)
-        for kind in ("workspace", "plugin", "object"):
+        for kind in ("workspace", "plugin"):
             self.assertNotIn(pins.key_of(kind, fid("x"), "github:rox-fixtures/x", "v1", "x.roxr"), found)
 
     def test_a_lock_entry_filed_under_another_kind_stops_the_build(self):
@@ -792,7 +815,7 @@ class Pins(unittest.TestCase):
 class Build(unittest.TestCase):
     def test_one_of_each_kind_publishes_and_reads_back_through_rox(self):
         addons = Addons(self)
-        for name in ("plain", "now-line", "fixture-bars", "tones"):
+        for name in ("plain", "fixture-bars", "tones"):
             addons.entry(name)
 
         code, err = addons.run("publish")
@@ -802,8 +825,7 @@ class Build(unittest.TestCase):
 
         index = addons.index()
         kinds = {package["id"]: package["kind"] for package in index["packages"]}
-        self.assertEqual(kinds, {fid("bars"): "renderer", fid("now-line"): "object", fid("plain"): "workspace",
-                                 fid("tones"): "plugin"})
+        self.assertEqual(kinds, {fid("bars"): "renderer", fid("plain"): "workspace", fid("tones"): "plugin"})
 
         tones = next(p for p in index["packages"] if p["id"] == fid("tones"))
         self.assertEqual(tones["sandbox"], "sandboxed")
@@ -813,7 +835,7 @@ class Build(unittest.TestCase):
         run = check_site(addons.dir / "_site")
         report = json.loads(run.stdout)
         self.assertTrue(report["ok"], report)
-        self.assertEqual(report["packages"], 4)
+        self.assertEqual(report["packages"], 3)
 
     def test_the_index_says_how_each_package_runs(self):
         addons = Addons(self)
@@ -841,7 +863,7 @@ class Build(unittest.TestCase):
 
         page = (addons.dir / "_site" / "index.html").read_text()
         apart = page.index('<section id="unconfined">')
-        self.assertLess(page.index('<section id="object">'), apart)
+        self.assertLess(page.index('<section id="plugin">'), apart)
         self.assertGreater(page.index(f'id="renderer-{fid("loose")}"'), apart)
         self.assertLess(page.index(f'id="renderer-{fid("asker")}"'), apart)
 
@@ -863,7 +885,7 @@ class Build(unittest.TestCase):
 
     def test_every_package_gets_a_page_and_every_link_on_the_site_lands(self):
         addons = Addons(self)
-        for name in ("plain", "now-line", "fixture-bars", "tones", "asker"):
+        for name in ("plain", "fixture-bars", "tones", "asker"):
             addons.entry(name)
         self.assertEqual(addons.run("publish")[0], 0)
         self.assertEqual(addons.run("site")[0], 0)
@@ -887,7 +909,7 @@ class Build(unittest.TestCase):
 
             for link in re.findall(r'(?:href|src)="([^"]+)"', text):
                 if re.match(r"[a-z][a-z0-9+.-]*:", link):
-                    self.assertRegex(link, r"^(https://|rox://install/(workspace|renderer|plugin|object)/[a-z0-9-]+$)",
+                    self.assertRegex(link, r"^(https://|rox://install/(workspace|renderer|plugin)/[a-z0-9-]+$)",
                                      f"{path.name}: {link}")
                     continue
                 target = link.split("#")[0]
@@ -1050,7 +1072,7 @@ class Build(unittest.TestCase):
     def test_an_oversized_file_is_refused(self):
         addons = Addons(self)
         addons.entry("fixture-bars")
-        addons.policy(max_bytes={"workspace": 1, "renderer": 1000, "plugin": 1, "object": 1})
+        addons.policy(max_bytes={"workspace": 1, "renderer": 1000, "plugin": 1})
 
         code, err = addons.run("check")
         self.assertEqual(code, 1)

@@ -15,7 +15,6 @@ KINDS = {
     "workspace": Kind("workspace", "roxw", "workspace.json", runs=False),
     "renderer": Kind("renderer", "roxr", "renderer.json", runs=True),
     "plugin": Kind("plugin", "roxp", "plugin.json", runs=True),
-    "object": Kind("object", "roxo", "object.json", runs=False),
 }
 
 

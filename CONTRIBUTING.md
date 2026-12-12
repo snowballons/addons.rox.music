@@ -9,7 +9,7 @@ An entry is `entries/<kind>/<id>.json`, checked against [`schema/entry.schema.js
 | Field | Required | What it is |
 |---|---|---|
 | `id` | yes | Lowercase letters, digits and hyphens, up to 64, unique within its kind. A new id starts with its `source`'s owner, lowercased with anything but a-z and 0-9 made a hyphen, then `-` and a name: `someone-aurora`. A renderer's or plugin's matches its manifest |
-| `kind` | yes | `workspace`, `renderer`, `plugin` or `object` |
+| `kind` | yes | `workspace`, `renderer` or `plugin` |
 | `name` | yes | Shown in the listing, up to 64 characters |
 | `summary` | yes | One line, up to 140 characters |
 | `tags` | no | Up to 8 lowercase words |
@@ -30,7 +30,6 @@ The listing shows the package's own version string, or the tag minus a leading `
 | `workspace` | `.roxw` | `workspace.json` |
 | `renderer` | `.roxr` | `renderer.json` |
 | `plugin` | `.roxp` | `plugin.json` |
-| `object` | `.roxo` | `object.json` |
 
 ## What gets an entry refused
 
@@ -44,7 +43,7 @@ Limits are the `policy` defaults in `addons.json`.
 - A renderer's or plugin's manifest id isn't its `id`.
 - The package names no author or no licence.
 - rox would skip one of its previews, or it has more than 6.
-- The file is over 50 MiB (20 MiB for an object), or all listed files come to over 900 MiB.
+- The file is over 50 MiB, or all listed files come to over 900 MiB.
 - `name`, `summary`, `homepage`, `moved_from` or `notes` holds a control, format or separator character. Line breaks are fine in `notes`.
 - The package's `requires` holds something that isn't a `<kind>/<id>`.
 - It runs outside rox's sandbox and the entry doesn't set `allow_unconfined`.
@@ -75,7 +74,7 @@ The review comment has:
 - "Notes": a version string that differs from its tag, or a need that isn't in the Add-ons listing.
 - Each new version's file, hash, asks, consent card, builds, shaders, previews and description.
 
-Read the consent card as a user will, and check the package does what its description says. A shader in a workspace or object runs on the GPU.
+Read the consent card as a user will, and check the package does what its description says. A shader in a workspace runs on the GPU.
 
 ## Held files
 

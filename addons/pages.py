@@ -13,7 +13,6 @@ KINDS = [
     ("workspace", "Workspaces", "Looks for the whole window."),
     ("renderer", "Renderers", "Programs that draw into a panel, a canvas or the backdrop."),
     ("plugin", "Plugins", "Sources and providers that run as programs of their own."),
-    ("object", "Objects", "Pieces to place on a canvas."),
 ]
 
 LOOSE = (
@@ -126,7 +125,7 @@ def listing_page(config, listing):
 
     repo = e(config.repository)
     body = f"""<h1>{e(config.title)}</h1>
-<p class="lead">Workspaces, renderers, plugins and objects for rox, the music player. Every file here was reviewed before it was listed. Install opens the package in rox.</p>
+<p class="lead">Workspaces, renderers and plugins for rox, the music player. Every file here was reviewed before it was listed. Install opens the package in rox.</p>
 {find}
 {"".join(sections)}
 <section id="add"><h2>Getting something in</h2>
@@ -138,7 +137,7 @@ def listing_page(config, listing):
 <p>The rules are in CONTRIBUTING.md in the repository.</p>
 </section>"""
 
-    description = "Reviewed workspaces, renderers, plugins and objects for rox, the music player."
+    description = "Reviewed workspaces, renderers and plugins for rox, the music player."
     return frame(config, "", config.title, description, body, script=True)
 
 

@@ -1,10 +1,10 @@
 # rox add-ons
 
-The listing rox's Add-ons window installs from: workspaces, renderers, plugins and objects. Authors list a release from their own repository with a pull request, and the build checks the file with rox before publishing it.
+The listing rox's Add-ons window installs from: workspaces, renderers and plugins. Authors list a release from their own repository with a pull request, and the build checks the file with rox before publishing it.
 
 ## Getting a package listed
 
-1. Attach the package's file (`.roxw`, `.roxr`, `.roxp` or `.roxo`) to a release in your repository.
+1. Attach the package's file (`.roxw`, `.roxr` or `.roxp`) to a release in your repository.
 2. Add `entries/<kind>/<id>.json` naming that release:
 
    ```json

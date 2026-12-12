@@ -15,7 +15,7 @@
     },
     "kind": {
       "type": "string",
-      "enum": ["workspace", "renderer", "plugin", "object"]
+      "enum": ["workspace", "renderer", "plugin"]
     },
     "name": {
       "type": "string",
@@ -63,8 +63,8 @@
           },
           "asset": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,127}\\.(roxw|roxr|roxp|roxo)$",
-            "description": "The release's file, with its kind's extension: .roxw, .roxr, .roxp or .roxo."
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,127}\\.(roxw|roxr|roxp)$",
+            "description": "The release's file, with its kind's extension: .roxw, .roxr or .roxp."
           },
           "notes": {
             "type": "string",

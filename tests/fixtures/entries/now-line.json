@@ -1,8 +1,0 @@
-{
-  "id": "rox-fixtures-now-line",
-  "kind": "object",
-  "name": "Now Playing Line",
-  "summary": "A line of text naming the playing artist and title.",
-  "source": "github:rox-fixtures/now-line",
-  "versions": [{ "tag": "v1.0.0", "asset": "now-line.roxo" }]
-}
