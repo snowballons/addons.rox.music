@@ -1,7 +1,7 @@
 {
   "title": "rox add-ons",
   "origin": "https://addons.rox.music",
-  "repository": "https://github.com/zealsprince/catalogue.rox.music",
+  "repository": "https://github.com/zealsprince/addons.rox.music",
   "forges": {
     "github": {
       "release_asset": "https://github.com/{owner}/{repo}/releases/download/{tag}/{asset}",
