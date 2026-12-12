@@ -122,7 +122,7 @@ def write_pages(config, listing, out):
 
     assets = out / "assets"
     assets.mkdir()
-    for name in ("site.css", "site.js"):
+    for name in ("site.css", "site.js", "favicon.svg", "icons-license.txt"):
         shutil.copyfile(pages.STATIC / name, assets / name)
 
 

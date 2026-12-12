@@ -3,7 +3,7 @@
 import html
 from pathlib import Path
 
-from . import kinds
+from . import icons, kinds
 
 STATIC = Path(__file__).parent / "static"
 
@@ -54,9 +54,10 @@ def install_link(kind, package_id):
 
 def frame(config, root, title, description, body, script=False):
     repo = e(config.repository)
-    nav = "".join(f'<a href="{root}#{kind}">{e(label)}</a>' for kind, label, _ in KINDS)
+    nav = "".join(f'<a class="page-link" href="{root}#{kind}">{e(label)}</a>' for kind, label, _ in KINDS)
     tag = f'\n<script src="{root}assets/site.js" defer></script>' if script else ""
 
+    # Laid out like rox.music's Header.svelte and Footer.svelte.
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -65,23 +66,33 @@ def frame(config, root, title, description, body, script=False):
 <meta name="color-scheme" content="dark light">
 <meta http-equiv="Content-Security-Policy" content="{POLICY}">
 <meta name="description" content="{e(description)}">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ededed" media="(prefers-color-scheme: light)">
 <title>{e(title)}</title>
+<link rel="icon" href="{root}assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{root}assets/site.css">{tag}
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header class="top">
-<div class="bar">
-<a class="brand" href="{MAIN_SITE}">rox</a>
+<div class="shell bar">
+<div class="names">
+<a class="brand" href="{MAIN_SITE}" aria-label="rox.music">{icons.logo()}<span>rox</span></a>
 <a class="here" href="{root}">Add-ons</a>
-<nav>{nav}<a href="{root}#add">Add yours</a><a href="{repo}">Repository</a></nav>
+</div>
+<nav aria-label="Add-ons">{nav}<a href="{root}#add">Add yours</a>
+<a class="gh" href="{repo}" aria-label="The add-ons repository on GitHub">{icons.github()}<span class="gh-label">GitHub</span></a></nav>
 </div>
 </header>
-<main>
+<main id="main" class="shell">
 {body}
 </main>
 <footer>
+<div class="shell inner">
 <p>Every file here was reviewed before it was listed, and belongs to its author.</p>
-<p><a href="{MAIN_SITE}">rox.music</a> <a href="{repo}">The add-ons repository</a></p>
+<nav aria-label="Footer"><a href="{MAIN_SITE}">{icons.logo()}rox.music</a>
+<a href="{repo}">{icons.github()}The add-ons repository</a></nav>
+</div>
 </footer>
 </body>
 </html>
@@ -98,43 +109,53 @@ def listing_page(config, listing):
 
     for kind, title, blurb in KINDS:
         cards = [card(*listed) for listed in confined if listed[0]["kind"] == kind]
-        body = "\n".join(cards) if cards else '<p class="muted">Nothing listed yet.</p>'
+        body = "\n".join(cards) if cards else f'<p class="empty">No {e(title.lower())} listed yet.</p>'
         sections.append(
-            f'<section id="{kind}"><h2>{e(title)}</h2><p class="muted">{e(blurb)}</p>'
+            f'<section id="{kind}"><h2>{icons.kind(kind)}{e(title)}</h2><p class="muted">{e(blurb)}</p>'
             f'<div class="grid">\n{body}\n</div></section>'
         )
 
     if loose:
         body = "\n".join(card(*listed) for listed in loose)
         sections.append(
-            f'<section id="unconfined"><h2>{e(LOOSE[0])}</h2><p class="muted">{e(LOOSE[1])}</p>'
-            f'<div class="grid">\n{body}\n</div></section>'
+            f'<section id="unconfined"><h2>{icons.icon("shield-off")}{e(LOOSE[0])}</h2>'
+            f'<p class="muted">{e(LOOSE[1])}</p><div class="grid">\n{body}\n</div></section>'
         )
 
     # Hidden until the script takes it over, so a browser without one shows no dead controls.
+    # With nothing listed there's nothing to search, so it isn't drawn at all.
     chips = '<button type="button" data-kind="" aria-pressed="true">All</button>' + "".join(
-        f'<button type="button" data-kind="{kind}" aria-pressed="false">{e(label)}</button>' for kind, label, _ in KINDS
+        f'<button type="button" data-kind="{kind}" aria-pressed="false">{icons.kind(kind)}{e(label)}</button>'
+        for kind, label, _ in KINDS
     )
     find = (
         '<div class="find" hidden>'
-        '<input type="search" id="q" placeholder="Search add-ons" aria-label="Search add-ons">'
+        f'<div class="search">{icons.icon("search")}'
+        '<input type="search" id="q" placeholder="Search add-ons" aria-label="Search add-ons"></div>'
         f'<div class="chips">{chips}</div>'
         '<p class="count muted" aria-live="polite"></p>'
         "</div>"
+    ) if listing else ""
+
+    # What everyone sees while the listing is empty, so the first thing it says
+    # is where things stand and how to change that.
+    first = (
+        ' Nothing is listed yet. If you\'ve made something, <a href="#add">here\'s how to get it in</a>.'
+        if not listing else ""
     )
 
     repo = e(config.repository)
     body = f"""<h1>{e(config.title)}</h1>
-<p class="lead">Workspaces, renderers and plugins for rox, the music player. Every file here was reviewed before it was listed. Install opens the package in rox.</p>
+<p class="lead">Workspaces, renderers and plugins for rox, the music player. Every file here was reviewed before it was listed. Install opens the package in rox, which you can get from <a href="{MAIN_SITE}">rox.music</a>.{first}</p>
 {find}
 {"".join(sections)}
-<section id="add"><h2>Getting something in</h2>
+<section id="add"><h2>{icons.icon("package-plus")}Getting something in</h2>
 <ol>
 <li>Attach the package's file to a release in your own repository: {files_words()}.</li>
 <li>Add <code>entries/&lt;kind&gt;/&lt;id&gt;.json</code> naming that release, in a pull request to <a href="{repo}">the add-ons repository</a>.</li>
 <li>A maintainer reviews the check's report and merges it.</li>
 </ol>
-<p>The rules are in CONTRIBUTING.md in the repository.</p>
+<p>The rules are in <a href="{repo}/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> in the repository.</p>
 </section>"""
 
     description = "Reviewed workspaces, renderers and plugins for rox, the music player."
@@ -146,7 +167,7 @@ def card(summary, record, repo, report):
     page = e(package_path(kind, package_id))
     preview = summary.get("preview")
     picture = f'<img src="v1/{e(preview)}" alt="" loading="lazy">' if preview else '<div class="none"></div>'
-    mark = f'<span class="mark">{MARK}</span>' if summary.get("sandbox") == "unconfined" else ""
+    mark = loose_mark() if summary.get("sandbox") == "unconfined" else ""
 
     details = runs_words(report)
     if summary.get("platforms"):
@@ -154,12 +175,10 @@ def card(summary, record, repo, report):
     detail = "".join(f'<div class="meta">{e(line)}</div>' for line in details)
 
     links = [
-        f'<a href="{e(install_link(kind, package_id))}">Install</a>',
-        f'<a href="{page}">Details</a>',
-        f'<a href="{e(repo)}">Source</a>',
+        f'<a class="install" href="{e(install_link(kind, package_id))}">{icons.icon("download")}Install</a>',
+        f'<a href="{page}">{icons.icon("info")}Details</a>',
+        *outward(record, repo),
     ]
-    if record.get("homepage"):
-        links.append(f'<a href="{e(record["homepage"])}">Homepage</a>')
 
     words = [summary["name"], summary["summary"], summary.get("author", ""), package_id, *summary.get("tags", [])]
     text = e(" ".join(words).lower())
@@ -173,6 +192,17 @@ def card(summary, record, repo, report):
 
 
 MARK = "Runs outside the sandbox, with your permissions"
+
+
+def loose_mark():
+    return f'<span class="mark">{icons.icon("shield-off")}{MARK}</span>'
+
+
+def outward(record, repo):
+    out = [f'<a href="{e(repo)}">{icons.source(repo)}Source</a>']
+    if record.get("homepage"):
+        out.append(f'<a href="{e(record["homepage"])}">{icons.icon("globe")}Homepage</a>')
+    return out
 
 
 def byline(summary):
@@ -200,19 +230,19 @@ def package_page(config, summary, record, repo, report, listed):
     if summary.get("license"):
         facts.append(summary["license"])
 
-    mark = f'<p><span class="mark">{MARK}</span></p>' if summary.get("sandbox") == "unconfined" else ""
+    mark = f"<p>{loose_mark()}</p>" if summary.get("sandbox") == "unconfined" else ""
     tags = "".join(f'<span class="tag">{e(tag)}</span>' for tag in summary.get("tags", []))
 
     parts = [
         f'<p class="crumb"><a href="{root}">Add-ons</a> / <a href="{root}#{kind}">{e(section)}</a></p>',
         f"<h1>{e(summary['name'])}</h1>",
-        f'<p class="muted">{e(", ".join(facts))}</p>',
+        f'<p class="muted facts">{icons.kind(kind)}{e(", ".join(facts))}</p>',
         mark,
         f'<p class="lead">{e(summary["summary"])}</p>',
         f'<p class="tags">{tags}</p>' if tags else "",
         '<p class="actions">'
-        f'<a class="button" href="{e(install_link(kind, package_id))}">Install in rox</a>'
-        f'<a href="{root}v1/{e(latest["file"])}" download>Download the file</a>'
+        f'<a class="button" href="{e(install_link(kind, package_id))}">{icons.icon("download")}Install in rox</a>'
+        f'<a href="{root}v1/{e(latest["file"])}" download>{icons.icon("file-down")}Download the file</a>'
         f'<span class="muted">{e(size(latest["bytes"]))}</span></p>',
         f'<p class="muted">Install opens rox\'s Add-ons window on this package and needs rox {e(latest["min_rox"])} or newer. '
         f'Without rox, <a href="{MAIN_SITE}">get it from rox.music</a>.</p>',
@@ -280,10 +310,7 @@ def versions(record, root):
 
 
 def links(record, repo):
-    out = [f'<a href="{e(repo)}">Source</a>']
-    if record.get("homepage"):
-        out.append(f'<a href="{e(record["homepage"])}">Homepage</a>')
-    return f'<p class="links">{"".join(out)}</p>'
+    return f'<p class="links">{"".join(outward(record, repo))}</p>'
 
 
 def size(count):
@@ -301,7 +328,7 @@ def missing_page(config):
     body = (
         "<h1>Nothing here</h1>"
         '<p class="lead">There\'s no add-on at this address. One that was listed may have been taken down.</p>'
-        '<p><a href="/">Back to Add-ons</a></p>'
+        f'<p><a class="back" href="/">{icons.icon("arrow-left")}Back to Add-ons</a></p>'
     )
     return frame(config, "/", f"Not found - {config.title}", "There's no add-on at this address.", body)
 
