@@ -247,7 +247,7 @@ def package_page(config, summary, record, repo, report, listed):
         f'<p class="muted">Install opens rox\'s Add-ons window on this package and needs rox {e(latest["min_rox"])} or newer. '
         f'Without rox, <a href="{MAIN_SITE}">get it from rox.music</a>.</p>',
         gallery(record, root),
-        prose(record.get("description", "")),
+        about(record, summary),
         reach(report, summary, listed, root),
         versions(record, root),
         links(record, repo),
@@ -267,6 +267,16 @@ def gallery(record, root):
             f'<figure><a href="{source}"><img src="{source}" alt="{e(caption)}" loading="lazy"></a>{words}</figure>'
         )
     return f'<div class="gallery">{"".join(figures)}</div>' if figures else ""
+
+
+def about(record, summary):
+    description = record.get("description", "")
+
+    # A manifest often describes itself in the entry's own sentence, and the lead already said it.
+    if description.strip() == summary["summary"].strip():
+        return ""
+
+    return prose(description)
 
 
 def prose(text):

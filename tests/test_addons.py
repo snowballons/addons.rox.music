@@ -898,6 +898,7 @@ class Build(unittest.TestCase):
             self.assertIn(package["latest"]["sha256"], page)
 
         asker = (site / "p" / "renderer" / fid("asker") / "index.html").read_text()
+        self.assertEqual(asker.count("A test renderer that asks for the network and the Music folder."), 2)
         self.assertIn("Runs in rox&#x27;s sandbox, uses the network, reads your Music folder.", asker)
 
         pages = sorted(site.rglob("*.html"))
