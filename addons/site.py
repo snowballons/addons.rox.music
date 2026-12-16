@@ -72,8 +72,9 @@ def build_site(config, entries, store, out):
         summary["source_url"] = repository_url(config.forges, locked["source"])
         if kinds.runs(report):
             summary.update(runs(report))
-        if platforms_of(report):
-            summary["platforms"] = platforms_of(report)
+            platforms = platforms_of(report) or sorted(entry.data.get("platforms", []))
+            if platforms:
+                summary["platforms"] = platforms
         index.append(summary)
 
         record = {

@@ -31,6 +31,8 @@ PLATFORMS = {
     "windows-x86_64": "Windows (x86-64)", "windows-aarch64": "Windows (ARM)",
 }
 
+SYSTEMS = {"linux": "Linux", "macos": "macOS", "windows": "Windows"}
+
 # Every page shows text and links that came from someone else's package. Nothing
 # inline runs and nothing loads from another origin, so text that got past the
 # escaping still can't do anything.
@@ -163,10 +165,8 @@ def card(summary, record, repo, report):
     picture = f'<img src="v1/{e(preview)}" alt="" loading="lazy">' if preview else '<div class="none"></div>'
     mark = loose_mark() if summary.get("sandbox") == "unconfined" else ""
 
-    details = runs_words(report)
-    if summary.get("platforms"):
-        details.append("Builds for " + ", ".join(PLATFORMS.get(p, p) for p in summary["platforms"]) + ".")
-    detail = "".join(f'<div class="meta">{e(line)}</div>' for line in details)
+    detail = "".join(f'<div class="meta">{e(line)}</div>' for line in runs_words(report))
+    runs_on = systems_of(summary)
 
     links = [
         f'<a class="install" href="{e(install_link(kind, package_id))}">{icons.icon("download")}Install</a>',
@@ -174,14 +174,15 @@ def card(summary, record, repo, report):
         *outward(record, repo),
     ]
 
-    words = [summary["name"], summary["summary"], summary.get("author", ""), package_id, *summary.get("tags", [])]
+    words = [summary["name"], summary["summary"], summary.get("author", ""), package_id, *summary.get("tags", []),
+             *(name for _, name in runs_on)]
     text = e(" ".join(words).lower())
 
     return (
         f'<article class="card" id="{e(kind)}-{e(package_id)}" data-kind="{e(kind)}" data-text="{text}">'
         f'<a class="shot" href="{page}" tabindex="-1" aria-hidden="true">{picture}</a><div class="body">'
         f'<h3><a href="{page}">{e(summary["name"])}</a></h3><div class="meta">{e(byline(summary))}</div>{mark}'
-        f'<p>{e(summary["summary"])}</p>{detail}<div class="links">{"".join(links)}</div></div></article>'
+        f'<p>{e(summary["summary"])}</p>{detail}{systems_row(runs_on)}<div class="links">{"".join(links)}</div></div></article>'
     )
 
 
@@ -190,6 +191,24 @@ MARK = "Runs outside the sandbox, with your permissions"
 
 def loose_mark():
     return f'<span class="mark">{icons.icon("shield-off")}{MARK}</span>'
+
+
+# A card names each system once, whatever its processors. The package's page names those too.
+def systems_of(summary):
+    found = dict.fromkeys(key.partition("-")[0] for key in summary.get("platforms", []))
+    return [(system, SYSTEMS.get(system, system)) for system in found]
+
+
+def platforms_of(summary):
+    return [(key.partition("-")[0], PLATFORMS.get(key, key)) for key in summary.get("platforms", [])]
+
+
+def systems_row(runs_on):
+    if not runs_on:
+        return ""
+
+    items = "".join(f"<li>{icons.system(system)}{e(name)}</li>" for system, name in runs_on)
+    return f'<ul class="systems" aria-label="Runs on">{items}</ul>'
 
 
 def outward(record, repo):
@@ -233,6 +252,7 @@ def package_page(config, summary, record, repo, report, listed):
         f'<p class="muted facts">{icons.kind(kind)}{e(", ".join(facts))}</p>',
         mark,
         f'<p class="lead">{e(summary["summary"])}</p>',
+        systems_row(platforms_of(summary)),
         f'<p class="tags">{tags}</p>' if tags else "",
         '<p class="actions">'
         f'<a class="button" href="{e(install_link(kind, package_id))}">{icons.icon("download")}Install in rox</a>'
@@ -280,9 +300,6 @@ def prose(text):
 
 def reach(report, summary, listed, root):
     lines = [e(line) for line in runs_words(report)]
-
-    if summary.get("platforms"):
-        lines.append(e("Builds for " + ", ".join(PLATFORMS.get(p, p) for p in summary["platforms"]) + "."))
 
     needs = summary["latest"].get("requires", [])
     if needs:

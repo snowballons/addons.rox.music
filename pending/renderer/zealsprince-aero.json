@@ -6,6 +6,7 @@
   "summary": "The picture in the Aero look's glass screen: sky, hills, bubbles and an aurora, drawn with Three.js and moving with the music.",
   "tags": ["three", "sky", "bubbles"],
   "source": "github:zealsprince/roxx-aero",
+  "platforms": ["linux-x86_64"],
   "versions": [
     { "tag": "v1.0.0", "asset": "zealsprince-aero.roxr" }
   ]

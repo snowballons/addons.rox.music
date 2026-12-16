@@ -48,6 +48,16 @@
       "maxLength": 200,
       "description": "An https link."
     },
+    "platforms": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": ["linux-x86_64", "macos-aarch64", "windows-x86_64"]
+      },
+      "description": "What a script renderer or plugin runs on: linux-x86_64, macos-aarch64, windows-x86_64. Anything native takes its platforms from its builds and leaves this out."
+    },
     "versions": {
       "type": "array",
       "minItems": 1,

@@ -15,6 +15,7 @@ An entry is `entries/<kind>/<id>.json`, checked against [`schema/entry.schema.js
 | `tags` | no | Up to 8 lowercase words |
 | `source` | yes | `<forge>:<owner>/<repo>`, a forge from `addons.json` |
 | `homepage` | no | An https link. Defaults to the package's own website |
+| `platforms` | for a script | What a script renderer or plugin runs on: `linux-x86_64`, `macos-aarch64`, `windows-x86_64`. A native one takes its platforms from its builds and leaves this out, and a workspace opens everywhere |
 | `versions` | yes | Newest first |
 | `versions[].tag` | yes | The release tag |
 | `versions[].asset` | yes | The file attached to that release |
@@ -48,6 +49,7 @@ Limits are the `policy` defaults in `addons.json`.
 - The package's `requires` holds something that isn't a `<kind>/<id>`.
 - It runs outside rox's sandbox and the entry doesn't set `allow_unconfined`.
 - A native build is missing for `linux-x86_64`, missing from the package, or has another platform's header.
+- It's a script renderer or plugin and the entry has no `platforms`, or it's native or a workspace and the entry has them.
 - It has a `python3` script and ships `bin/python3`, `bin/python` or `bin/py`, with or without `.exe`.
 - Its `<kind>/<id>` is in `removed.json`, a tag is listed twice, or a version string is already listed.
 
@@ -72,7 +74,7 @@ The review comment has:
 - The pin: the files and hashes the base repository fetched itself, which are what gets published. When the pull request changes anything outside `entries/`, `pending/` and `removed.json`, its own code wrote the review below the pin.
 - "Needs a careful look": leaving the sandbox, a new ask, folder, program, need or shader, something new rox sends it, a source move, `allow_unconfined` changing, or a published asset that changed since.
 - "Notes": a version string that differs from its tag, or a need that isn't in the Add-ons listing.
-- Each new version's file, hash, asks, consent card, builds, shaders, previews and description.
+- Each new version's file, hash, asks, consent card, builds or platforms, shaders, previews and description.
 
 Read the consent card as a user will, and check the package does what its description says. A shader in a workspace runs on the GPU.
 

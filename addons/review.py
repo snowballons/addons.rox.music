@@ -97,6 +97,8 @@ def facts(config, change, added):
         ]
         if added.platforms:
             rows.append(("Builds", builds_words(added.platforms)))
+        elif entry.data.get("platforms"):
+            rows.append(("Platforms", f"{joined(sorted(entry.data['platforms']))}: what the entry says, not tried here"))
     else:
         shaders = report.get("shaders", [])
         rows += [

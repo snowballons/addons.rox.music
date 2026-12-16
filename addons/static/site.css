@@ -320,6 +320,18 @@ h2 .icon { color: var(--text-secondary); }
   gap: 0.25rem var(--space-sm);
 }
 
+.systems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem var(--space-sm);
+  list-style: none;
+  margin: 0.25rem 0;
+  padding: 0;
+  font-size: var(--step--1);
+  color: var(--text-secondary);
+}
+.systems li { display: inline-flex; align-items: center; gap: 0.35rem; }
+
 .links { display: flex; flex-wrap: wrap; gap: var(--space-md); margin-top: var(--space-lg); }
 .links a, .actions a, .back { display: inline-flex; align-items: center; gap: 0.4rem; }
 .links a { color: var(--text-secondary); }

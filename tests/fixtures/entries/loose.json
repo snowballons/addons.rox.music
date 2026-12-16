@@ -4,5 +4,6 @@
   "name": "Loose",
   "summary": "A test renderer whose manifest asks to run outside rox's sandbox.",
   "source": "github:rox-fixtures/loose",
+  "platforms": ["linux-x86_64", "macos-aarch64", "windows-x86_64"],
   "versions": [{ "tag": "v1.0.0", "asset": "loose.roxr" }]
 }

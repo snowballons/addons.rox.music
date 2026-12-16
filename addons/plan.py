@@ -185,6 +185,11 @@ def plan_entry(context, entry, recheck):
                 f"show; its release tag {lit(added.tag)} appears only here"
             )
 
+    # The newest version is what rox installs, so it's the one the entry's platforms describe.
+    newest_report = change.new[0].report if change.new else change.previous
+    if newest_report and (why := platforms_problem(entry, newest_report)):
+        say(why)
+
     # Each published version is a download, so only an entry this change touches is looked at again.
     touched = bool(new) or bool(change.moved_from) or change.allow_set
     if recheck and locked and touched:
@@ -299,6 +304,20 @@ def check_version(context, entry, version, previous_file, say):
     found.file = file_name(entry.id, found.version, report["sha256"], entry.kind)
     found.min_rox = version.get("min_rox") or policy["min_rox"]
     return found
+
+
+def platforms_problem(entry, report):
+    if not kinds.runs(report):
+        return None
+
+    given = "platforms" in entry.data
+    native_builds = isinstance((report.get("entry") or {}).get("native"), dict)
+
+    if native_builds and given:
+        return "its platforms come from the native builds in the package; take platforms out"
+    if not native_builds and not given:
+        return "it's a script, so its entry has to say what it runs on: set platforms to the ones you tried it on"
+    return None
 
 
 def runs_unconfined(report):

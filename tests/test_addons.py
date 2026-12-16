@@ -16,7 +16,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from addons import ci, kinds, native, pins, plan, rox
+from addons import ci, kinds, native, pages, pins, plan, rox
 from addons.__main__ import hostile, main
 from addons.ci import adopt, export_entries
 from addons.entries import Entry, Refused, author_of, load_entries, load_removed, load_schema, unauthored, validate
@@ -142,10 +142,13 @@ class Addons:
         contents[manifest_name or names.manifest] = json.dumps(manifest).encode()
         rox.pack(path, contents)
 
-        self.write_entry({
+        entry = {
             "id": package_id, "kind": kind, "name": "Test", "summary": "A test package.",
             "source": f"github:{OWNER}/{repo}", "versions": [{"tag": tag, "asset": path.name}],
-        })
+        }
+        if "script" in manifest.get("entry", {}):
+            entry["platforms"] = ["linux-x86_64"]
+        self.write_entry(entry)
         return path
 
 
@@ -317,6 +320,21 @@ class Schema(unittest.TestCase):
         self.assertIn("U+202E", problems[0])
         self.assertIn("homepage", problems[1])
 
+    def test_platforms_are_ones_rox_releases_for(self):
+        data = self.good()
+        data["platforms"] = ["linux-aarch64"]
+        self.assertTrue(any("platforms[0]" in error for error in self.check(data)))
+        data["platforms"] = []
+        self.assertTrue(any("platforms" in error for error in self.check(data)))
+
+    def test_a_workspace_naming_platforms_is_refused(self):
+        addons = Addons(self)
+        addons.entry("plain", platforms=["linux-x86_64"])
+
+        code, err = addons.run("site")
+        self.assertEqual(code, 1)
+        self.assertIn("a workspace opens on every platform; take it out", err)
+
     def test_a_source_that_climbs_out_is_refused(self):
         addons = Addons(self)
         addons.entry("plain", source="github:../..")
@@ -447,6 +465,36 @@ class Tiers(unittest.TestCase):
 
     def test_a_workspace_has_no_tier(self):
         self.assertFalse(runs_unconfined({"format": "roxw", "kind": "workspace"}))
+
+
+class Platforms(unittest.TestCase):
+    script = {"format": "roxr", "entry": {"script": {"path": "r.py", "interpreter": "python3"}}}
+    native = {"format": "roxr", "entry": {"native": {"linux-x86_64": "bin/n"}}}
+
+    def entry(self, **data):
+        return Entry(Path("a.json"), {"id": "a", "kind": "renderer", **data})
+
+    def test_a_script_has_to_say_and_a_native_one_cant(self):
+        said, silent = self.entry(platforms=["linux-x86_64"]), self.entry()
+
+        self.assertIsNone(plan.platforms_problem(said, self.script))
+        self.assertIn("set platforms", plan.platforms_problem(silent, self.script))
+        self.assertIsNone(plan.platforms_problem(silent, self.native))
+        self.assertIn("take platforms out", plan.platforms_problem(said, self.native))
+        self.assertIsNone(plan.platforms_problem(silent, {"format": "roxw"}))
+
+    def test_a_card_names_a_system_once_and_the_page_names_each_build(self):
+        summary = {"platforms": ["linux-aarch64", "linux-x86_64", "macos-aarch64"]}
+        self.assertEqual(pages.systems_of(summary), [("linux", "Linux"), ("macos", "macOS")])
+        self.assertEqual([name for _, name in pages.platforms_of(summary)],
+                         ["Linux (ARM)", "Linux (x86-64)", "macOS (Apple silicon)"])
+
+    def test_the_row_shows_only_whats_supported(self):
+        row = pages.systems_row([("linux", "Linux"), ("plan9", "<plan9>")])
+        self.assertEqual(row.count("<svg"), 2)
+        self.assertNotIn("Windows", row)
+        self.assertIn("&lt;plan9&gt;", row)
+        self.assertEqual(pages.systems_row([]), "")
 
 
 class Markdown(unittest.TestCase):
@@ -1200,7 +1248,32 @@ class Build(unittest.TestCase):
         self.assertIn(f"`{here}`, loaded by this check", addons.review)
         self.assertEqual(addons.run("site")[0], 0)
         self.assertEqual(addons.index()["packages"][0]["platforms"], sorted(builds))
-        self.assertIn("macOS (Apple silicon)", (addons.dir / "_site" / "index.html").read_text())
+        page = addons.dir / "_site" / "p" / "renderer" / fid("nat") / "index.html"
+        self.assertIn("macOS (Apple silicon)", page.read_text())
+
+        listing = (addons.dir / "_site" / "index.html").read_text()
+        self.assertIn('aria-label="Runs on"', listing)
+        self.assertNotIn("Windows</li>", listing)
+
+    def test_a_script_shows_the_platforms_its_entry_names(self):
+        addons = Addons(self)
+        addons.entry("fixture-bars", platforms=["windows-x86_64", "linux-x86_64"])
+
+        code, err = addons.run("publish")
+        self.assertEqual(code, 0, err)
+        self.assertIn("what the entry says, not tried here", addons.review)
+        self.assertEqual(addons.run("site")[0], 0)
+        self.assertEqual(addons.index()["packages"][0]["platforms"], ["linux-x86_64", "windows-x86_64"])
+
+    def test_a_script_whose_entry_names_no_platforms_is_refused(self):
+        addons = Addons(self)
+        data = addons.entry("fixture-bars")
+        del data["platforms"]
+        addons.write_entry(data)
+
+        code, err = addons.run("check")
+        self.assertEqual(code, 1)
+        self.assertIn("set platforms to the ones you tried it on", err)
 
     def test_a_native_package_without_a_build_for_the_check_is_refused_plainly(self):
         addons = Addons(self)
