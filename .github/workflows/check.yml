@@ -30,7 +30,10 @@ jobs:
           rox=$(python3 -m addons rox)
           echo "ROX=$rox" >> "$GITHUB_ENV"
 
+      # The token reads releases without the anonymous rate limit. It's the read-only one checkout already has.
       - name: Check the entries
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 -m addons check --rox "$ROX" --review build/review/review.md --fetched build/review/fetched.json --recheck
 
       - name: Unit tests

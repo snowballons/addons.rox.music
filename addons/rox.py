@@ -110,6 +110,7 @@ def check(rox, path, scratch, since=None, previews=None, timeout=TIMEOUT):
 
     scratch.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, TMPDIR=str(scratch))
+    env.pop("GH_TOKEN", None)
 
     try:
         run = subprocess.run(command, capture_output=True, text=True, timeout=timeout, env=env, check=False)

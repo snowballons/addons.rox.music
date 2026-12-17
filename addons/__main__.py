@@ -7,7 +7,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
-from . import ci, pins as pinning, rox
+from . import ci, counts, pins as pinning, rox
 from .entries import Refused, load_config, load_entries, load_removed, load_schema
 from .plan import make_plan
 from .review import write_held, write_review
@@ -60,7 +60,7 @@ def publish(plan, store, stamp):
                 "min_rox": added.min_rox,
                 "published": stamp,
             }
-            store.add(entry.kind, entry.id, entry.source, record, added.path, added.report, added.previews)
+            store.add(entry.kind, entry.id, entry.source, record, added.report, added.previews)
 
         if entry.key in store.packages:
             store.packages[entry.key]["allow_unconfined"] = bool(entry.data.get("allow_unconfined"))
@@ -78,7 +78,7 @@ def given_pins(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python3 -m addons")
-    parser.add_argument("command", choices=["check", "publish", "site", "rox", "adopt", "pin", "export"])
+    parser.add_argument("command", choices=["check", "publish", "site", "rox", "adopt", "pin", "export", "counts"])
     parser.add_argument("--root", default=ROOT, type=Path, help="the repository to build from")
     parser.add_argument("--published", type=Path, help="the published folder (default: <root>/published)")
     parser.add_argument("--rox", type=Path, help="a rox binary with --check")
@@ -132,6 +132,11 @@ def main(argv=None):
     except Refused as e:
         return fail([str(e)])
 
+    if args.command == "counts":
+        for warning in counts.refresh(config, entries, store, now()):
+            print(f"warning: {warning}", file=sys.stderr)
+        return fail(problems) if problems else 0
+
     if args.command == "site":
         problems += store.verify()
         if args.repository and args.repository.rstrip("/") != config.repository.rstrip("/"):
@@ -159,7 +164,8 @@ def main(argv=None):
     if why:
         return fail([rox.predates(f"the rox at {args.rox}", why)])
 
-    plan = make_plan(config, entries, removed, store, args.rox, scratch, args.assets, args.recheck, pins)
+    plan = make_plan(config, entries, removed, store, args.rox, scratch, args.assets, args.recheck, pins,
+                     ask=args.command == "check" and args.assets is None)
     plan.problems[:0] = problems
 
     if args.review:

@@ -101,7 +101,7 @@ def frame(config, root, title, description, body, script=False):
 # ── The listing ──
 
 STEPS = [
-    ("tag", "Release the file", "Attach it to a release in your own repository: {files}."),
+    ("tag", "Release the file", "Attach it to a release in your own repository: {files}. On GitHub, turn on immutable releases first."),
     ("git-pull-request", "Open a pull request", "Add <code>entries/&lt;kind&gt;/&lt;id&gt;.json</code> naming that release."),
     ("git-merge", "A maintainer merges it", "The check posts its report on the pull request, and a maintainer reads it."),
 ]
@@ -167,6 +167,9 @@ def card(summary, record, repo, report):
 
     detail = "".join(f'<div class="meta">{e(line)}</div>' for line in runs_words(report))
     runs_on = systems_of(summary)
+
+    if counts := counts_words(summary):
+        detail += f'<div class="meta">{e(counts)}</div>'
 
     links = [
         f'<a class="install" href="{e(install_link(kind, package_id))}">{icons.icon("download")}Install</a>',
@@ -243,6 +246,9 @@ def package_page(config, summary, record, repo, report, listed):
     if summary.get("license"):
         facts.append(summary["license"])
 
+    if counts := counts_words(summary):
+        facts.append(counts)
+
     mark = f"<p>{loose_mark()}</p>" if summary.get("sandbox") == "unconfined" else ""
     tags = "".join(f'<span class="tag">{e(tag)}</span>' for tag in summary.get("tags", []))
 
@@ -256,14 +262,14 @@ def package_page(config, summary, record, repo, report, listed):
         f'<p class="tags">{tags}</p>' if tags else "",
         '<p class="actions">'
         f'<a class="button" href="{e(install_link(kind, package_id))}">{icons.icon("download")}Install in rox</a>'
-        f'<a href="{root}v1/{e(latest["file"])}" download>{icons.icon("file-down")}Download the file</a>'
+        f'<a href="{e(latest["file"])}" download>{icons.icon("file-down")}Download the file</a>'
         f'<span class="muted">{e(size(latest["bytes"]))}</span></p>',
         f'<p class="muted">Install opens rox\'s Add-ons window on this package and needs rox {e(latest["min_rox"])} or newer. '
         f'Without rox, <a href="{MAIN_SITE}">get it from rox.music</a>.</p>',
         gallery(record, root),
         about(record, summary),
         reach(report, summary, listed, root),
-        versions(record, root),
+        versions(record),
         links(record, repo),
     ]
 
@@ -316,12 +322,12 @@ def reach(report, summary, listed, root):
     return f'<section><h2>What it needs</h2><ul class="plain">{items}</ul></section>'
 
 
-def versions(record, root):
+def versions(record):
     rows = []
     for version in record["versions"]:
         notes = e(version.get("notes", ""))
         rows.append(
-            f'<tr><td><a href="{root}v1/{e(version["file"])}" download>{e(version["version"])}</a></td>'
+            f'<tr><td><a href="{e(version["file"])}" download>{e(version["version"])}</a></td>'
             f'<td>{e(version["published"])}</td><td>{e(size(version["bytes"]))}</td>'
             f'<td>{e(version["min_rox"])}</td><td>{notes}</td></tr>'
             f'<tr class="sum"><td colspan="5"><code>sha256 {e(version["sha256"])}</code></td></tr>'
@@ -363,6 +369,14 @@ def files_words():
 
 def article(word):
     return "an" if word[0] in "aeiou" else "a"
+
+
+def counts_words(summary):
+    words = []
+    for field, one, many in (("downloads", "download", "downloads"), ("stars", "star", "stars")):
+        if count := summary.get(field):
+            words.append(f"{count:,} {one if count == 1 else many}")
+    return ", ".join(words)
 
 
 def runs_words(report):

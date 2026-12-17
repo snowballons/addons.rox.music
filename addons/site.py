@@ -5,8 +5,8 @@ import re
 import shutil
 from pathlib import Path
 
-from . import kinds, pages
-from .fetch import repository_url
+from . import counts, kinds, pages
+from .fetch import linked, repository_url
 
 PLAIN_PART = re.compile(r"^[A-Za-z0-9._-]+$")
 
@@ -26,10 +26,11 @@ def build_site(config, entries, store, out):
     if out.exists():
         shutil.rmtree(out)
     v1 = out / "v1"
-    for sub in ("files", "packages", "previews"):
+    for sub in ("packages", "previews"):
         (v1 / sub).mkdir(parents=True)
 
     index, listing, stamps = [], [], []
+    counted = counts.load(store.root)
 
     for name, entry in sorted(entries.items()):
         locked = store.packages.get(name)
@@ -44,7 +45,6 @@ def build_site(config, entries, store, out):
         notes = {version["tag"]: version.get("notes", "") for version in entry.versions}
 
         for version in versions:
-            shutil.copyfile(store.path(version["file"]), v1 / "files" / version["file"])
             stamps.append(version["published"])
 
         previews = copy_previews(store, kind, package_id, latest["sha256"], report, v1)
@@ -61,7 +61,7 @@ def build_site(config, entries, store, out):
             summary["preview"] = previews[0]["file"]
         summary["latest"] = {
             "version": latest["version"],
-            "file": f"files/{latest['file']}",
+            "file": linked(config.forges, locked["source"], latest),
             "bytes": latest["bytes"],
             "sha256": latest["sha256"],
             "min_rox": latest["min_rox"],
@@ -70,6 +70,7 @@ def build_site(config, entries, store, out):
             summary["latest"]["requires"] = report["requires"]
         summary["source"] = locked["source"]
         summary["source_url"] = repository_url(config.forges, locked["source"])
+        summary.update(counted.get(name, {}))
         if kinds.runs(report):
             summary.update(runs(report))
             platforms = platforms_of(report) or sorted(entry.data.get("platforms", []))
@@ -86,7 +87,7 @@ def build_site(config, entries, store, out):
                 {
                     "version": version["version"],
                     "published": version["published"][:10],
-                    "file": f"files/{version['file']}",
+                    "file": linked(config.forges, locked["source"], version),
                     "bytes": version["bytes"],
                     "sha256": version["sha256"],
                     "min_rox": version["min_rox"],

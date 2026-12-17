@@ -1,0 +1,62 @@
+# Asks GitHub for each package's stars and downloads. It runs no package and no rox.
+name: Counts
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+
+jobs:
+  count:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the published branch
+        run: |
+          git fetch -q --depth=1 origin published
+          git worktree add -q published FETCH_HEAD
+          git -C published switch -q -c published
+
+      - name: Ask GitHub
+        run: python3 -m addons counts --published published
+
+      - name: Commit the answer
+        run: |
+          cd published
+          git add counts.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Refresh the counts"
+          git push -q origin published
+
+      - name: Build the site
+        run: python3 -m addons site --published published --out _site --repository "$GITHUB_SERVER_URL/$REPO"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: count
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -80,7 +80,7 @@ def facts(config, change, added):
         ("Version", f"{cell(added.version)} from tag {cell(added.tag)}, asset {cell(added.asset)}"),
         ("File", f"{size(report['bytes'])}, unpacks to {size(report['unpacked_bytes'])} in {report['entries']} files"),
         ("sha256", f"`{report['sha256']}`"),
-        ("Published as", f"`files/{added.file}`, rox {cell(added.min_rox)} or newer"),
+        ("Needs", f"rox {cell(added.min_rox)} or newer"),
         ("Name in the package", cell(report.get("name", ""))),
         ("Author", cell(report.get("author", ""))),
         ("Licence", cell(report.get("license", ""))),

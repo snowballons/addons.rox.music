@@ -40,11 +40,12 @@ Limits are the `policy` defaults in `addons.json`.
 - An asset's extension isn't its kind's.
 - `source` names a forge `addons.json` doesn't list, or an owner or repository of `.` or `..`.
 - The asset can't be fetched.
+- It's on GitHub and its release isn't immutable. A release made before the setting was on has to be made again under a new tag.
 - `rox --check` refuses the file or reads it as another kind.
 - A renderer's or plugin's manifest id isn't its `id`.
 - The package names no author or no licence.
 - rox would skip one of its previews, or it has more than 6.
-- The file is over 50 MiB, or all listed files come to over 900 MiB.
+- The file is over 50 MiB.
 - `name`, `summary`, `homepage`, `moved_from` or `notes` holds a control, format or separator character. Line breaks are fine in `notes`.
 - The package's `requires` holds something that isn't a `<kind>/<id>`.
 - It runs outside rox's sandbox and the entry doesn't set `allow_unconfined`.
@@ -59,9 +60,25 @@ Add the new version at the top of `versions`, from the same `source`. Published 
 
 To move repositories, change `source` and set `moved_from` to the old one, in a pull request with no new version.
 
+## Where a file is
+
+On its author's release. The index links it there with the size and sha256 its review pinned, and rox refuses anything else. The `published` branch holds the lock, rox's reports and the previews, and no package.
+
+A release that's deleted can't be installed. Take the entry out, or list a new version.
+
+## Counts
+
+The Counts workflow asks GitHub once a week for each repository's stars and its listed assets' downloads, and writes `counts.json` on the `published` branch. The download count is GitHub's own, so it includes updates, downloads made outside rox and the few this repository's checks make.
+
+## Adding a forge
+
+A forge is a block under `forges` in `addons.json`, and an entry's `source` starts with its key. `release_asset` and `repository` are its addresses, and `hosts` names every host a download may touch, redirects included. `api` is for GitHub's API only: with it, a release has to be immutable and the counts are read. A forge without it is linked with no counts.
+
+The index names no forge rox has to know. rox reads an https link or a path on the add-ons site, a size, a hash and two numbers.
+
 ## Removal
 
-Delete the entry and add `{"package": "<kind>/<id>", "removed": "<date>", "reason": "<why>"}` to `removed.json`. The id is never given out again in that kind. Its files stay on the `published` branch.
+Delete the entry and add `{"package": "<kind>/<id>", "removed": "<date>", "reason": "<why>"}` to `removed.json`. The id is never given out again in that kind. The lock, reports and previews stay on the `published` branch.
 
 ## pending/
 

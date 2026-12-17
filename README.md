@@ -4,7 +4,7 @@ The listing rox's Add-ons window installs from: workspaces, renderers and plugin
 
 ## Getting a package listed
 
-1. Attach the package's file (`.roxw`, `.roxr` or `.roxp`) to a release in your repository.
+1. Attach the package's file (`.roxw`, `.roxr` or `.roxp`) to a release in your repository. On GitHub, [turn on immutable releases](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes) first.
 2. Add `entries/<kind>/<id>.json` naming that release:
 
    ```json

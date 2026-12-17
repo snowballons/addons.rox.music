@@ -99,14 +99,14 @@ def adopt(current, proposed, pins=None):
 
             if pins is not None:
                 pin = pins.get(key({"kind": kind, "id": package_id, "source": package["source"], **version}))
-                if pin is None or pin["sha256"] != version["sha256"]:
+                if pin is None or (pin["sha256"], pin["bytes"]) != (version["sha256"], version["bytes"]):
                     problems.append(f"{name} {version['tag']}: no review pinned the file the proposal publishes")
 
     if problems:
         raise Refused("; ".join(problems))
 
     for kind, package_id, version in added:
-        paths = [Path("files") / version["file"], Path("reports") / f"{version['file']}.json"]
+        paths = [Path("reports") / f"{version['file']}.json"]
         pictures = Path(proposed) / "previews" / kind / package_id / version["sha256"][:12]
         if pictures.is_dir():
             paths += [p.relative_to(proposed) for p in sorted(pictures.iterdir())]

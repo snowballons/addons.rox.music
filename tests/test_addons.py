@@ -14,9 +14,10 @@ import threading
 import unittest
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
-from addons import ci, kinds, native, pages, pins, plan, rox
+from addons import ci, counts, github, kinds, native, pages, pins, plan, rox
 from addons.__main__ import hostile, main
 from addons.ci import adopt, export_entries
 from addons.entries import Entry, Refused, author_of, load_entries, load_removed, load_schema, unauthored, validate
@@ -759,6 +760,80 @@ class Fetch(unittest.TestCase):
             check_hop(self.server.base + "/ok", {self.server.host})
 
 
+class GitHub(unittest.TestCase):
+    NAME = "renderer/someone-bars"
+    RELEASE = "/repos/someone/bars/releases/tags/v1.0%2B2"
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="rox-addons-github-"))
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.release = {"immutable": True, "assets": [
+            {"name": "other.roxr", "download_count": 99}, {"name": "bars.roxr", "download_count": 7},
+        ]}
+        self.down = False
+
+        def answer(value):
+            def say(handler):
+                if self.down or value() is None:
+                    handler.send_error(503 if self.down else 404)
+                else:
+                    body(json.dumps(value()).encode())(handler)
+            return say
+
+        self.server = Server(self, {
+            "/repos/someone/bars": answer(lambda: {"stargazers_count": 3}),
+            self.RELEASE: answer(lambda: self.release),
+        })
+        self.forges = {"github": {"api": self.server.base}, "plain": {}}
+
+    def refresh(self, source="github:someone/bars"):
+        versions = [{"tag": "v1.0+2", "asset": "bars.roxr"}]
+        store = SimpleNamespace(root=self.dir, packages={self.NAME: {"source": source, "versions": versions}})
+        config = SimpleNamespace(forges=self.forges)
+        warnings = counts.refresh(config, {self.NAME: None}, store, "2026-12-14T00:00:00Z", loopback=True)
+        return counts.load(self.dir).get(self.NAME), warnings
+
+    def test_stars_and_the_listed_assets_downloads_are_counted(self):
+        self.assertEqual(self.refresh(), ({"stars": 3, "downloads": 7}, []))
+
+    def test_an_outage_keeps_the_last_counts_and_a_deleted_release_has_none(self):
+        self.refresh()
+
+        self.down = True
+        kept, warnings = self.refresh()
+        self.assertEqual(kept, {"stars": 3, "downloads": 7})
+        self.assertEqual(len(warnings), 1)
+
+        self.down, self.release = False, None
+        self.assertEqual(self.refresh(), ({"stars": 3}, []))
+
+    def test_a_forge_without_an_api_is_never_asked(self):
+        self.assertEqual(self.refresh("plain:someone/bars"), (None, []))
+        self.assertEqual(self.server.asked, [])
+
+    def test_only_a_release_that_says_so_is_immutable(self):
+        ask = lambda: github.immutable(self.forges, "github:someone/bars", "v1.0+2", loopback=True)
+        self.assertTrue(ask())
+        for said in (False, None, "yes"):
+            self.release = {"immutable": said}
+            self.assertFalse(ask(), said)
+        self.release = {}
+        self.assertFalse(ask())
+
+    def test_the_token_goes_to_the_api_and_nowhere_it_redirects(self):
+        sent = []
+        def moved(handler):
+            sent.append(handler.headers["Authorization"])
+            redirect(lambda h: f"http://localhost:{h.server.server_port}/taken")(handler)
+
+        server = Server(self, {"/repos/someone/bars": moved})
+        with mock.patch.dict(os.environ, {"GH_TOKEN": "secret"}):
+            with self.assertRaisesRegex(Refused, "localhost"):
+                github.ask(server.base, "/repos/someone/bars", loopback=True)
+        self.assertEqual(sent, ["Bearer secret"])
+        self.assertEqual(server.asked, ["/repos/someone/bars"])
+
+
 class Pins(unittest.TestCase):
     def test_an_honest_check_is_pinned_with_its_head(self):
         addons = Addons(self)
@@ -885,6 +960,33 @@ class Build(unittest.TestCase):
         self.assertTrue(report["ok"], report)
         self.assertEqual(report["packages"], 3)
 
+    def test_a_package_is_linked_on_its_release_and_never_copied(self):
+        addons = Addons(self)
+        addons.entry("fixture-bars")
+        self.assertEqual(addons.run("publish")[0], 0)
+
+        site, published = addons.dir / "_site", addons.dir / "published"
+        (published / "counts.json").write_text(json.dumps({"packages": {BARS: {"stars": 1, "downloads": 1204}}}))
+        code, err = addons.run("site")
+        self.assertEqual(code, 0, err)
+
+        version = addons.lock["packages"][BARS]["versions"][0]
+        link = f"https://github.com/rox-fixtures/bars/releases/download/{version['tag']}/{version['asset']}"
+        package = addons.index()["packages"][0]
+        self.assertEqual(package["latest"]["file"], link)
+        self.assertEqual(package["latest"]["sha256"], version["sha256"])
+        self.assertEqual((package["downloads"], package["stars"]), (1204, 1))
+
+        page = (site / "p" / "renderer" / fid("bars") / "index.html").read_text()
+        self.assertIn(f'href="{link}"', page)
+        self.assertIn("1,204 downloads, 1 star", page)
+
+        copies = [path for folder in (site, published) for path in folder.rglob("*.rox?")]
+        self.assertEqual(copies, [])
+
+        report = json.loads(check_site(site).stdout)
+        self.assertTrue(report["ok"], report)
+
     def test_the_index_says_how_each_package_runs(self):
         addons = Addons(self)
         for name in ("plain", "fixture-bars", "asker"):
@@ -957,7 +1059,7 @@ class Build(unittest.TestCase):
         for package in addons.index()["packages"]:
             page = (site / "p" / package["kind"] / package["id"] / "index.html").read_text()
             self.assertIn(f'href="rox://install/{package["kind"]}/{package["id"]}"', page)
-            self.assertIn(f'href="../../../v1/{package["latest"]["file"]}"', page)
+            self.assertIn(f'href="{package["latest"]["file"]}"', page)
             self.assertIn(package["latest"]["sha256"], page)
 
         asker = (site / "p" / "renderer" / fid("asker") / "index.html").read_text()
@@ -1064,19 +1166,25 @@ class Build(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertEqual(fetched, [])
 
-    def test_a_published_file_rewritten_stops_the_build(self):
+    def test_a_new_version_is_compared_only_with_the_file_that_was_published(self):
         addons = Addons(self)
-        addons.entry("fixture-bars")
+        data = addons.entry("fixture-bars")
         addons.run("publish")
+        data["versions"].insert(0, {"tag": "v1.1.0", "asset": "bars.roxr"})
+        addons.write_entry(data)
 
-        name = addons.lock["packages"][BARS]["versions"][0]["file"]
-        path = addons.dir / "published" / "files" / name
-        path.write_bytes(path.read_bytes() + b"\0")
+        compared = []
+        real = rox.check
+        seen = lambda *args, **kw: compared.append(kw.get("since")) or real(*args, **kw)
+        with mock.patch.object(plan.rox, "check", side_effect=seen):
+            self.assertEqual(addons.run("check")[0], 0)
+            self.assertIsNotNone(compared.pop())
 
-        for command in ("check", "site"):
-            code, err = addons.run(command)
-            self.assertEqual(code, 1)
-            self.assertIn("changed after it was published", err)
+            addons.asset("bars", "v1.0.0", "bars.roxr").unlink()
+            code, err = addons.run("check")
+        self.assertEqual(code, 0, err)
+        self.assertIsNone(compared.pop())
+        self.assertIn("can't be compared", addons.review)
 
     def test_an_id_is_never_reused(self):
         addons = Addons(self)
@@ -1358,7 +1466,7 @@ class Build(unittest.TestCase):
         adopt(current, proposed)
         lock = json.loads((current / "lock.json").read_text())
         self.assertEqual(len(lock["packages"][BARS]["versions"]), 2)
-        self.assertTrue(all((current / "files" / v["file"]).is_file() for v in lock["packages"][BARS]["versions"]))
+        self.assertTrue(all((current / "reports" / f"{v['file']}.json").is_file() for v in lock["packages"][BARS]["versions"]))
 
         lock["packages"][BARS]["versions"][1]["sha256"] = "0" * 64
         (proposed / "lock.json").write_text(json.dumps(lock))
@@ -1419,7 +1527,6 @@ class Build(unittest.TestCase):
         record = json.loads((site / "v1" / "packages" / "renderer" / f"{fid('bars')}.json").read_text())
         self.assertTrue(bars["latest"]["file"].endswith(".roxr"), bars)
         self.assertTrue(all(version["file"].endswith(".roxr") for version in record["versions"]), record)
-        self.assertTrue((site / "v1" / bars["latest"]["file"]).is_file())
 
         run = check_site(site)
         report = json.loads(run.stdout)
@@ -1522,7 +1629,7 @@ class SameId(unittest.TestCase):
         self.assertEqual(sorted(lock), sorted(self.names))
         files = [v["file"] for name in self.names for v in lock[name]["versions"]]
         self.assertEqual(len(set(files)), 4)
-        self.assertTrue(all((addons.dir / "published" / "files" / f).is_file() for f in files))
+        self.assertTrue(all((addons.dir / "published" / "reports" / f"{f}.json").is_file() for f in files))
 
         current = addons.dir / "current"
         current.mkdir()

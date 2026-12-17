@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import kinds, native, rox
+from . import github, kinds, native, rox
 from .entries import Refused, unauthored
 from .fetch import fetch
 from .pins import key_of
@@ -50,10 +50,9 @@ def version_of(report, tag):
     return re.sub(r"^v(?=\d)", "", tag)
 
 
-def make_plan(config, entries, removed, store, rox_path, scratch, assets=None, recheck=False, pins=None):
+def make_plan(config, entries, removed, store, rox_path, scratch, assets=None, recheck=False, pins=None, ask=False):
     problems = list(store.verify())
     changes, fetched, held = [], [], []
-    policy = config.policy
 
     for name in entries:
         if name in removed:
@@ -71,7 +70,7 @@ def make_plan(config, entries, removed, store, rox_path, scratch, assets=None, r
             continue
 
         scratch_for = scratch / entry.kind / entry.id
-        context = Context(config, store, rox_path, scratch_for, assets, pins, problems, fetched, held)
+        context = Context(config, store, rox_path, scratch_for, assets, pins, problems, fetched, held, ask)
         try:
             change = plan_entry(context, entry, recheck)
         except Refused as e:
@@ -90,7 +89,6 @@ def make_plan(config, entries, removed, store, rox_path, scratch, assets=None, r
                         f"{lit(added.version)} needs {lit(need)}, which isn't listed here, so rox can't offer it"
                     )
 
-    problems.extend(site_budget(policy, entries, store, changes))
     return Plan(changes, problems, removed=[name for name in gone if name in removed], fetched=fetched, held=held)
 
 
@@ -105,6 +103,7 @@ class Context:
     problems: list
     fetched: list
     held: list
+    ask: bool
 
 
 def plan_entry(context, entry, recheck):
@@ -155,7 +154,7 @@ def plan_entry(context, entry, recheck):
 
     newest = locked["versions"][0] if locked else None
     change.previous = store.report(newest["file"]) if newest else None
-    previous_file = store.path(newest["file"]) if newest else None
+    previous_file = published_file(context, entry, locked, newest, change) if new and newest else None
 
     taken = {version["version"] for version in locked["versions"]} if locked else set()
     holding = None
@@ -203,13 +202,31 @@ def plan_entry(context, entry, recheck):
                 continue
             if sha256_of(again) != version["sha256"]:
                 change.warnings.append(
-                    f"{version['tag']}: the release asset {version['asset']} changed after it was published; "
-                    "the site keeps serving the copy it published"
+                    f"{version['tag']}: the release asset {version['asset']} changed after it was published, "
+                    "and rox refuses to install it"
                 )
 
     if not change.first and not change.new and not change.moved_from and not change.allow_set and not change.warnings:
         return None
     return change
+
+
+def published_file(context, entry, locked, version, change):
+    # rox compares a new version with the one before it, and that one is only on its forge.
+    if not kinds.of(entry.kind).runs:
+        return None
+
+    try:
+        path = fetch(context.config.forges, locked["source"], version["tag"], version["asset"], entry.kind,
+                     context.config.policy["max_bytes"][entry.kind], context.scratch / "previous", context.assets)
+        if sha256_of(path) == version["sha256"]:
+            return path
+        why = "its release asset changed"
+    except Refused as e:
+        why = str(e)
+
+    change.warnings.append(f"{version['tag']}: the version before this one can't be compared: {why}")
+    return None
 
 
 def check_version(context, entry, version, previous_file, say):
@@ -238,6 +255,12 @@ def check_version(context, entry, version, previous_file, say):
                 f"the release asset changed after review: pull request #{pin['pr']} reviewed sha256 "
                 f"{pin['sha256']}, and the asset now has {digest}; it's listed after a new review"
             )
+
+    if context.ask and github.api_of(config.forges, entry.source):
+        if not github.immutable(config.forges, entry.source, tag):
+            say(f"{label}: its release can still be changed; turn on immutable releases in the repository's settings and "
+                "publish the version as a new release")
+            return None
 
     previews = scratch / tag / "previews"
     since = previous_file if kind.runs else None
@@ -322,17 +345,3 @@ def platforms_problem(entry, report):
 
 def runs_unconfined(report):
     return kinds.runs(report) and not report.get("sandboxed")
-
-
-def site_budget(policy, entries, store, changes):
-    total = 0
-    for name, package in store.packages.items():
-        if name in entries:
-            total += sum(version["bytes"] for version in package["versions"])
-    for change in changes:
-        total += sum(added.report["bytes"] for added in change.new)
-
-    ceiling = policy.get("max_site_bytes")
-    if ceiling and total > ceiling:
-        return [f"the published files come to {total} bytes, past the site's {ceiling}"]
-    return []

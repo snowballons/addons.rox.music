@@ -12,6 +12,14 @@ MAX_REDIRECTS = 5
 USER_AGENT = "rox-addons-build"
 
 
+class Missing(Refused):
+    """The host answered, and what was asked for isn't there."""
+
+
+def linked(forges, source, version):
+    return asset_url(forges, source, version["tag"], version["asset"])
+
+
 def asset_url(forges, source, tag, asset):
     forge, owner, repo = split_source(source)
     if forge not in forges:
@@ -64,12 +72,12 @@ class _Hops(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def download(url, hosts, cap, out, loopback=False):
+def download(url, hosts, cap, out, loopback=False, headers=None):
     check_hop(url, hosts, loopback)
 
     # No proxy from the environment: every connection goes where check_hop allowed.
     opener = urllib.request.build_opener(_Hops(hosts, loopback), urllib.request.ProxyHandler({}))
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
 
     try:
         with opener.open(request, timeout=TIMEOUT) as response:
@@ -90,7 +98,8 @@ def download(url, hosts, cap, out, loopback=False):
         _drop(out)
         if 300 <= e.code < 400:
             raise Refused(f"{url} redirects more than {MAX_REDIRECTS} times") from None
-        raise Refused(f"{url} answered {e.code} {e.reason}") from None
+        missing = Missing if e.code in (404, 410) else Refused
+        raise missing(f"{url} answered {e.code} {e.reason}") from None
 
     except Refused:
         _drop(out)
