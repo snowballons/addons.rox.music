@@ -1,7 +1,9 @@
 """The pages people read: the listing, a page per package, and the not-found page."""
 
 import html
+import json
 from pathlib import Path
+from urllib.parse import urlencode
 
 from . import icons, kinds
 
@@ -11,13 +13,13 @@ MAIN_SITE = "https://rox.music"
 
 KINDS = [
     ("workspace", "Workspaces", "Looks for the whole window."),
-    ("renderer", "Renderers", "Programs that draw into a panel, a canvas or the backdrop."),
-    ("plugin", "Plugins", "Sources and providers that run as programs of their own."),
+    ("renderer", "Renderers", "Visuals for a panel, a canvas or the backdrop."),
+    ("plugin", "Plugins", "Music sources, lyrics and metadata from other services."),
 ]
 
 LOOSE = (
-    "Renderers and plugins that run with your permissions",
-    "These run outside rox's sandbox and can reach everything you can. A maintainer allowed each one.",
+    "Outside the sandbox",
+    "Renderers and plugins that run with your permissions. They can read your files and use the network.",
 )
 
 FOLDERS = {
@@ -54,9 +56,8 @@ def install_link(kind, package_id):
 
 # ── The frame ──
 
-def frame(config, root, title, description, body, script=False):
+def frame(config, root, title, description, body):
     repo = e(config.repository)
-    tag = f'\n<script src="{root}assets/site.js" defer></script>' if script else ""
 
     return f"""<!doctype html>
 <html lang="en">
@@ -70,7 +71,8 @@ def frame(config, root, title, description, body, script=False):
 <meta name="theme-color" content="#ededed" media="(prefers-color-scheme: light)">
 <title>{e(title)}</title>
 <link rel="icon" href="{root}assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="{root}assets/site.css">{tag}
+<link rel="stylesheet" href="{root}assets/site.css">
+<script src="{root}assets/site.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -80,7 +82,7 @@ def frame(config, root, title, description, body, script=False):
 <a class="brand" href="{MAIN_SITE}" aria-label="rox.music">{icons.logo()}<span>rox</span></a>
 <a class="here" href="{root}">Add-ons</a>
 </div>
-<nav aria-label="Add-ons"><a href="{root}#add">Add yours</a>
+<nav aria-label="Add-ons"><a href="{e(guide(config))}" data-opens="add">Add yours</a>
 <a class="gh" href="{repo}" aria-label="The add-ons repository on GitHub">{icons.github()}<span class="gh-label">GitHub</span></a></nav>
 </div>
 </header>
@@ -93,19 +95,68 @@ def frame(config, root, title, description, body, script=False):
 <a href="{repo}">{icons.github()}The add-ons repository</a></nav>
 </div>
 </footer>
+{add_dialog(config)}
 </body>
 </html>
 """
 
 
+# ── Add yours ──
+
+IMMUTABLE = (
+    "https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/"
+    "establish-provenance-and-integrity/prevent-release-changes"
+)
+
+
+def guide(config):
+    return f"{config.repository}/blob/main/CONTRIBUTING.md"
+
+
+def entry_link(config, kind):
+    """GitHub's new-file page with an entry of this kind started in it."""
+    package_id = f"your-name-my-{kind}"
+    entry = {
+        "$schema": "../../schema/entry.schema.json",
+        "id": package_id,
+        "kind": kind,
+        "name": f"My {kind}",
+        "summary": "One line about it",
+        "source": "github:your-name/your-repository",
+        "versions": [{"tag": "v1.0.0", "asset": f"{package_id}.{kinds.of(kind).ext}"}],
+    }
+    asked = {
+        "filename": f"entries/{kind}/{package_id}.json",
+        "value": json.dumps(entry, indent=2) + "\n",
+    }
+    return f"{config.repository}/new/main?{urlencode(asked)}"
+
+
+# The script opens this. Without one, "Add yours" goes to the guide on GitHub.
+def add_dialog(config):
+    files = [f"<code>.{kind.ext}</code>" for kind in kinds.KINDS.values()]
+    starts = "".join(
+        f'<a href="{e(entry_link(config, kind.name))}">{icons.kind(kind.name)}{kind.name.capitalize()}</a>'
+        for kind in kinds.KINDS.values()
+    )
+
+    return f"""<dialog id="add" aria-labelledby="add-title">
+<div class="dialog-head"><h2 id="add-title">Add yours</h2>
+<button type="button" class="close" aria-label="Close">{icons.icon("x")}</button></div>
+<ol class="steps">
+<li><h3>Release your file</h3>
+<p>Attach the {", ".join(files[:-1])} or {files[-1]} to a release in your own repository. On GitHub, turn on <a href="{IMMUTABLE}">immutable releases</a> first.</p></li>
+<li><h3>Fill in an entry</h3>
+<p>Pick what you're adding. It opens on GitHub with the entry started.</p>
+<div class="starts">{starts}</div></li>
+<li><h3>Open the pull request</h3>
+<p>GitHub offers it when you save the file. A check runs rox on your package and posts what it finds.</p></li>
+</ol>
+<p class="dialog-foot"><a href="{e(guide(config))}">{icons.icon("file-text")}Read the full guide</a></p>
+</dialog>"""
+
+
 # ── The listing ──
-
-STEPS = [
-    ("tag", "Release the file", "Attach it to a release in your own repository: {files}. On GitHub, turn on immutable releases first."),
-    ("git-pull-request", "Open a pull request", "Add <code>entries/&lt;kind&gt;/&lt;id&gt;.json</code> naming that release."),
-    ("git-merge", "A maintainer merges it", "The check posts its report on the pull request, and a maintainer reads it."),
-]
-
 
 def listing_page(config, listing):
     confined = [listed for listed in listing if listed[0].get("sandbox") != "unconfined"]
@@ -132,22 +183,12 @@ def listing_page(config, listing):
         "</div>"
     )
 
-    steps = "".join(
-        f'<li>{icons.icon(mark)}<h3>{e(title)}</h3><p>{words.format(files=files_words())}</p></li>'
-        for mark, title, words in STEPS
-    )
-
-    repo = e(config.repository)
-    body = f"""<p class="lead">Workspaces, renderers and plugins for <a href="{MAIN_SITE}">rox</a>. A maintainer reviewed each one before it was listed.</p>
+    body = f"""<p class="lead">Workspaces, renderers and plugins for <a href="{MAIN_SITE}">rox</a>.</p>
 {find}
-{"".join(sections)}
-<section id="add"><h2>{icons.icon("package-plus")}Add yours</h2>
-<ol class="steps">{steps}</ol>
-<p class="links"><a href="{repo}/blob/main/CONTRIBUTING.md">{icons.icon("file-text")}CONTRIBUTING.md</a></p>
-</section>"""
+{"".join(sections)}"""
 
-    description = "Reviewed workspaces, renderers and plugins for rox, the music player."
-    return frame(config, "", config.title, description, body, script=True)
+    description = "Workspaces, renderers and plugins for rox, the music player."
+    return frame(config, "", config.title, description, body)
 
 
 def section(name, mark, title, blurb, listed):
@@ -264,8 +305,7 @@ def package_page(config, summary, record, repo, report, listed):
         f'<a class="button" href="{e(install_link(kind, package_id))}">{icons.icon("download")}Install in rox</a>'
         f'<a href="{e(latest["file"])}" download>{icons.icon("file-down")}Download the file</a>'
         f'<span class="muted">{e(size(latest["bytes"]))}</span></p>',
-        f'<p class="muted">Install opens rox\'s Add-ons window on this package and needs rox {e(latest["min_rox"])} or newer. '
-        f'Without rox, <a href="{MAIN_SITE}">get it from rox.music</a>.</p>',
+        f'<p class="muted">Needs rox {e(latest["min_rox"])} or newer. <a href="{MAIN_SITE}">Get rox</a></p>',
         gallery(record, root),
         about(record, summary),
         reach(report, summary, listed, root),
@@ -314,7 +354,7 @@ def reach(report, summary, listed, root):
             else f"<code>{e(need)}</code>"
             for need in needs
         ]
-        lines.append("Needs " + ", ".join(named) + ". rox says when one is missing and offers to find it.")
+        lines.append("Needs " + ", ".join(named) + ". rox offers to find any that are missing.")
 
     if not lines:
         return ""
@@ -354,22 +394,13 @@ def missing_page(config):
     # Served for any path, so its links can't be relative.
     body = (
         "<h1>Nothing here</h1>"
-        '<p class="lead">There\'s no add-on at this address. One that was listed may have been taken down.</p>'
+        '<p class="lead">There\'s no add-on at this address. It may have been taken down.</p>'
         f'<p><a class="back" href="/">{icons.icon("arrow-left")}Back to Add-ons</a></p>'
     )
     return frame(config, "/", f"Not found - {config.title}", "There's no add-on at this address.", body)
 
 
 # ── Words ──
-
-def files_words():
-    words = [f"<code>.{kind.ext}</code> for {article(kind.name)} {kind.name}" for kind in kinds.KINDS.values()]
-    return "a " + ", ".join(words[:-1]) + " or " + words[-1]
-
-
-def article(word):
-    return "an" if word[0] in "aeiou" else "a"
-
 
 def counts_words(summary):
     words = []
@@ -388,7 +419,7 @@ def runs_words(report):
         reach = []
         hosts = report.get("hosts") if isinstance(report.get("hosts"), list) else []
         if "network" in report.get("asks", []) and hosts:
-            reach.append("reaches " + ", ".join(hosts))
+            reach.append("connects to " + ", ".join(hosts))
         elif "network" in report.get("asks", []):
             reach.append("uses the network")
         folders = [FOLDERS.get(f, f) for f in report.get("folders", [])]

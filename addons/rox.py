@@ -95,7 +95,7 @@ def predates_roxr(rox, scratch):
 def predates(label, why):
     return (
         f"{label} predates .roxr, so it would refuse every renderer. Checking a known-good .roxr it said: {why}. "
-        "addons.json has to pin a rox release that reads .roxr files; CONTRIBUTING.md says how to move the pin"
+        "addons.json has to pin a rox release that reads .roxr files; MAINTAINING.md says how to move the pin"
     )
 
 

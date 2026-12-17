@@ -58,3 +58,31 @@
   find.hidden = false;
   apply();
 })();
+
+// "Add yours" opens its steps in place. Without this script it's a link to the guide.
+(function () {
+  var dialog = document.getElementById("add");
+  if (!dialog || !dialog.showModal) return;
+
+  function open() {
+    if (!dialog.open) dialog.showModal();
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-opens="add"]'), function (link) {
+    link.addEventListener("click", function (event) {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      open();
+    });
+  });
+
+  // The dialog has no padding of its own, so a click on the element itself is on the backdrop.
+  dialog.addEventListener("click", function (event) {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.querySelector(".close").addEventListener("click", function () {
+    dialog.close();
+  });
+
+  if (location.hash === "#add") open();
+})();

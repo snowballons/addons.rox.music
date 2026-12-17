@@ -25,7 +25,7 @@ def get_rox(config, into):
         raise Refused(
             f"addons.json pins no rox release (rox.{', rox.'.join(missing)} empty). The build checks every package "
             "with the pinned rox, and that has to be a release that has --check and reads .roxr files; "
-            "CONTRIBUTING.md says how to set the pin"
+            "MAINTAINING.md says how to set the pin"
         )
 
     into = Path(into)

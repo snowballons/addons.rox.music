@@ -19,8 +19,9 @@ The listing rox's Add-ons window installs from: workspaces, renderers and plugin
    }
    ```
 
-3. Open a pull request. Its check runs rox on the file and posts a review.
-4. A maintainer reviews and merges it.
+3. Open a pull request. A check runs rox on the file and posts what it finds. Your package is listed once it's merged.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has every field and what the check looks for.
 
 ## Building locally
 
@@ -36,4 +37,4 @@ ROX=<rox> python3 -m unittest tests.test_addons
 
 `--assets` reads releases from `<folder>/<forge>/<owner>/<repo>/<tag>/<asset>` instead of the network.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has the entry's fields, the rules and the maintainer's steps.
+[MAINTAINING.md](MAINTAINING.md) covers reviewing, the rox pin and hosting your own.

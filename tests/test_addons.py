@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 import threading
 import unittest
+import urllib.parse
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -496,6 +497,23 @@ class Platforms(unittest.TestCase):
         self.assertNotIn("Windows", row)
         self.assertIn("&lt;plan9&gt;", row)
         self.assertEqual(pages.systems_row([]), "")
+
+
+class AddYours(unittest.TestCase):
+    """The links that start an entry on GitHub."""
+
+    def test_a_started_entry_passes_the_schema(self):
+        config = SimpleNamespace(repository="https://github.com/someone/listing")
+
+        for kind in kinds.KINDS.values():
+            link = urllib.parse.urlsplit(pages.entry_link(config, kind.name))
+            asked = dict(urllib.parse.parse_qsl(link.query))
+            entry = json.loads(asked["value"])
+
+            self.assertEqual(link.path, "/someone/listing/new/main")
+            self.assertEqual(asked["filename"], f"entries/{kind.name}/{entry['id']}.json")
+            self.assertEqual(entry["versions"][0]["asset"], f"{entry['id']}.{kind.ext}")
+            self.assertEqual(validate(entry, load_schema(REPO)), [])
 
 
 class Markdown(unittest.TestCase):
