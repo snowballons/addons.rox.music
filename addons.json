@@ -15,6 +15,10 @@
       "hosts": ["codeberg.org"]
     }
   },
+  "hero": {
+    "package": "renderer/zealsprince-ember",
+    "pictures": ["jets", "reef", "mandala"]
+  },
   "rox": {
     "version": "2.0.0-rc.1",
     "url": "https://github.com/zealsprince/rox/releases/download/v2.0.0-rc.1/rox-2.0.0-rc.1-linux-x86_64.tar.gz",

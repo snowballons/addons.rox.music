@@ -191,18 +191,33 @@ def listing_page(config, listing):
     return frame(config, "", config.title, description, body)
 
 
-# Up to three previews fan out beside the words, one from each kind where there is one.
-def hero(config, listing):
+# Up to three pictures fan out beside the words, the first in front. addons.json can name a
+# package and its pictures by file name. Otherwise it's a preview from each kind.
+def hero_pictures(config, listing):
+    named = config.hero.get("package")
+    for summary, record, *_ in listing:
+        if kinds.package(summary["kind"], summary["id"]) != named:
+            continue
+
+        files = {Path(picture["file"]).stem: picture["file"] for picture in record.get("previews", [])}
+        picked = [files[name] for name in config.hero.get("pictures", []) if name in files]
+        if picked:
+            return picked[:3]
+
     shown, kinds_seen = [], set()
     for summary, *_ in listing:
         if summary.get("preview") and summary["kind"] not in kinds_seen:
             kinds_seen.add(summary["kind"])
             shown.append(summary["preview"])
-    for summary, *_ in listing:
-        if len(shown) == 3:
-            break
-        if summary.get("preview") and summary["preview"] not in shown:
-            shown.append(summary["preview"])
+    return shown[:3]
+
+
+def hero(config, listing):
+    shown = hero_pictures(config, listing)
+
+    # The middle picture sits in front, so the first one named goes there.
+    if len(shown) == 3:
+        shown = [shown[1], shown[0], shown[2]]
 
     shots = "".join(f'<img src="v1/{e(preview)}" alt="" loading="lazy">' for preview in shown[:3])
     fan = f'<div class="fan fan-{len(shown[:3])}" aria-hidden="true">{shots}</div>' if shots else ""
@@ -249,9 +264,9 @@ def card(summary, record, repo, report):
 
     return (
         f'<article class="card" id="{e(kind)}-{e(package_id)}" data-kind="{e(kind)}" data-text="{text}">'
-        f'<a class="shot" href="{page}" tabindex="-1" aria-hidden="true">{picture}</a><div class="body">'
+        f'<div class="card-in"><a class="shot" href="{page}" tabindex="-1" aria-hidden="true">{picture}</a><div class="body">'
         f'<h3><a href="{page}">{e(summary["name"])}</a></h3><div class="meta">{e(byline(summary))}</div>{mark}'
-        f'<p class="tagline">{e(summary["summary"])}</p>{detail}{systems_row(runs_on)}<div class="links">{"".join(links)}</div></div></article>'
+        f'<p class="tagline">{e(summary["summary"])}</p>{detail}{systems_row(runs_on)}<div class="links">{"".join(links)}</div></div></div></article>'
     )
 
 
@@ -386,22 +401,56 @@ def prose(text):
     return "".join(f"<p>{e(block)}</p>" for block in blocks if block)
 
 
+# rox's own marks for how a package runs: a lock in sandbox, an open lock when it asks for
+# more, and the shield when it runs with your permissions.
 def reach(report, summary, listed, root):
-    lines = [e(line) for line in runs_words(report)]
+    rows = []
 
-    needs = summary["latest"].get("requires", [])
-    if needs:
-        named = [
+    if summary.get("sandbox") == "unconfined":
+        rows.append(("shield-off", "warn", "Runs with your permissions", "It can read your files and use the network."))
+    elif kinds.runs(report) and report.get("sandboxed"):
+        network = "network" in report.get("asks", [])
+        folders = report.get("folders", [])
+        title = {
+            (False, False): "Sandboxed",
+            (True, False): "Sandboxed, uses the network",
+            (False, True): "Sandboxed, reads your folders",
+            (True, True): "Sandboxed, uses the network and your folders",
+        }[(network, bool(folders))]
+        asks = network or folders
+        rows.append(("lock-open" if asks else "lock", "warn" if asks else "good", title, "Runs in rox's sandbox."))
+
+        if network:
+            hosts = report.get("hosts") if isinstance(report.get("hosts"), list) else []
+            rows.append(("globe", "", "Uses the network", "Connects to " + ", ".join(hosts) if hosts else ""))
+        for folder in folders:
+            rows.append(("music" if folder == "library" else "folder", "", f"Reads {FOLDERS.get(folder, folder)}", ""))
+
+    for program in report.get("programs", []) if kinds.runs(report) else []:
+        rows.append(("square-terminal", "", f"Needs {program} installed", ""))
+
+    items = [
+        f'<li class="{tone}">{icons.icon(mark)}<div><strong>{e(title)}</strong>'
+        + (f"<span>{e(detail)}</span>" if detail else "")
+        + "</div></li>"
+        for mark, tone, title, detail in rows
+    ]
+
+    for need in summary["latest"].get("requires", []):
+        kind = (kinds.split(need) or ("", ""))[0]
+        mark = icons.kind(kind) if kind in icons.KINDS else icons.icon("info")
+        named = (
             f'<a href="{root}{e(package_path(*kinds.split(need)))}">{e(need)}</a>' if need in listed
             else f"<code>{e(need)}</code>"
-            for need in needs
-        ]
-        lines.append("Needs " + ", ".join(named) + ". rox offers to find any that are missing.")
+        )
+        items.append(
+            f'<li>{mark}<div><strong>Needs {named}</strong>'
+            "<span>rox offers to find it when it's missing.</span></div></li>"
+        )
 
-    if not lines:
+    if not items:
         return ""
-    items = "".join(f"<li>{line}</li>" for line in lines)
-    return f'<section><h2>What it needs</h2><ul class="plain">{items}</ul></section>'
+    return f'<section><h2>What it needs</h2><ul class="needs">{"".join(items)}</ul></section>'
 
 
 def versions(record):
@@ -450,25 +499,3 @@ def counts_words(summary):
         if count := summary.get(field):
             words.append(f"{count:,} {one if count == 1 else many}")
     return ", ".join(words)
-
-
-def runs_words(report):
-    if not kinds.runs(report):
-        return []
-
-    lines = []
-    if report.get("sandboxed"):
-        reach = []
-        hosts = report.get("hosts") if isinstance(report.get("hosts"), list) else []
-        if "network" in report.get("asks", []) and hosts:
-            reach.append("connects to " + ", ".join(hosts))
-        elif "network" in report.get("asks", []):
-            reach.append("uses the network")
-        folders = [FOLDERS.get(f, f) for f in report.get("folders", [])]
-        if folders:
-            reach.append("reads " + " and ".join(folders))
-        lines.append("Runs in rox's sandbox" + (", " + ", ".join(reach) if reach else "") + ".")
-
-    if report.get("programs"):
-        lines.append("Needs " + ", ".join(report["programs"]) + " installed.")
-    return lines

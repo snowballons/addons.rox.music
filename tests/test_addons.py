@@ -1084,7 +1084,9 @@ class Build(unittest.TestCase):
 
         asker = (site / "p" / "renderer" / fid("asker") / "index.html").read_text()
         self.assertEqual(asker.count("A test renderer that asks for the network and the Music folder."), 2)
-        self.assertIn("Runs in rox&#x27;s sandbox, uses the network, reads your Music folder.", asker)
+        self.assertIn("Sandboxed, uses the network and your folders", asker)
+        self.assertIn("<strong>Uses the network</strong>", asker)
+        self.assertIn("<strong>Reads your Music folder</strong>", asker)
 
         pages = sorted(site.rglob("*.html"))
         self.assertIn(site / "404.html", pages)

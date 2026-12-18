@@ -22,6 +22,8 @@
 
   /* Not a rox.music token: the unconfined mark can't read as the accent. */
   --warn: #ff8a65;
+  /* rox's tone_good. */
+  --good: #4ade80;
 
   color-scheme: dark;
 }
@@ -48,6 +50,7 @@
     --gridline: #919191;
 
     --warn: #a33a1e;
+    --good: #15803d;
 
     color-scheme: light;
   }
@@ -253,39 +256,33 @@ h2 .icon { color: var(--text-secondary); }
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 62%;
+  width: 52%;
   aspect-ratio: 16 / 10;
   object-fit: cover;
   border: var(--hairline) solid var(--border);
   box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
   transform: translate(-50%, -50%);
 }
-.fan-2 img:nth-child(1), .fan-3 img:nth-child(1) { transform: translate(-88%, -54%) rotate(-7deg); }
-.fan-2 img:nth-child(2), .fan-3 img:nth-child(3) { transform: translate(-12%, -46%) rotate(7deg); }
+/* The side pictures stay inside the fan's box, turned and spread, so nothing past the page clips them. */
+.fan-2 img:nth-child(1), .fan-3 img:nth-child(1) { transform: translate(-80%, -54%) rotate(-7deg); }
+.fan-2 img:nth-child(2), .fan-3 img:nth-child(3) { transform: translate(-20%, -46%) rotate(7deg); }
 .fan-3 img:nth-child(2) { z-index: 1; transform: translate(-50%, -50%) scale(1.06); }
 
 @media (prefers-reduced-motion: no-preference) {
   .fan img { transition: transform 0.4s ease; }
-  .fan:hover.fan-2 img:nth-child(1), .fan:hover.fan-3 img:nth-child(1) { transform: translate(-98%, -56%) rotate(-10deg); }
-  .fan:hover.fan-2 img:nth-child(2), .fan:hover.fan-3 img:nth-child(3) { transform: translate(-2%, -44%) rotate(10deg); }
+  .fan:hover.fan-2 img:nth-child(1), .fan:hover.fan-3 img:nth-child(1) { transform: translate(-86%, -55%) rotate(-9deg); }
+  .fan:hover.fan-2 img:nth-child(2), .fan:hover.fan-3 img:nth-child(3) { transform: translate(-14%, -45%) rotate(9deg); }
 }
 
 @media (max-width: 48rem) {
   .hero { grid-template-columns: 1fr; }
   .fan { order: -1; height: 46vw; }
-  .fan img { width: 54%; }
+  .fan img { width: 50%; }
 }
 
 /* ── Sections ── */
 
-.sections { display: flex; flex-wrap: wrap; column-gap: var(--space-lg); }
-.sections > section { flex: 1 1 100%; min-width: 0; }
-.sections h2 { margin-top: var(--space-md); }
-/* A section with up to three cards shares its row with the next, sized by its count, so short
-   sections don't leave the rest of the row empty. Four or more take the row. */
-.sections > section:not(:has(.card:nth-child(2))) { flex: 1 1 250px; max-width: 420px; }
-.sections > section:has(.card:nth-child(2)):not(:has(.card:nth-child(3))) { flex: 2 1 520px; max-width: 840px; }
-.sections > section:has(.card:nth-child(3)):not(:has(.card:nth-child(4))) { flex: 3 1 790px; max-width: 1260px; }
+.sections h2 { margin-top: var(--space-lg); }
 
 .grid:empty::after { content: "Nothing listed yet."; color: var(--text-muted); }
 
@@ -410,14 +407,21 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 
 /* ── Cards ── */
 
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--space-md); margin-top: var(--space-sm); }
-.sections > section:not(:has(.card:nth-child(4))) .grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+/* Cards stretch to fill their row. One that comes out wide puts its picture beside its words. */
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: var(--space-md); margin-top: var(--space-sm); }
 .card {
+  container-type: inline-size;
   background: var(--bg-panel);
   border: var(--hairline) solid var(--border);
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
+}
+.card-in { display: flex; flex-direction: column; height: 100%; }
+@container (min-width: 500px) {
+  .card .card-in { display: grid; grid-template-columns: minmax(0, min(52%, 400px)) minmax(0, 1fr); }
+  .card .shot { display: block; }
+  .card .shot img, .card .card-in .none { height: 100%; aspect-ratio: auto; min-height: 220px; }
+  .card .card-in .body { padding: var(--space-md); }
+  .card .card-in h3 { font-size: var(--step-1); }
 }
 .card:hover { border-color: var(--gridline); }
 .card[hidden], section[hidden] { display: none; }
@@ -506,8 +510,11 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 }
 .stage figcaption { font-size: var(--step--1); color: var(--text-secondary); margin-top: var(--space-xs); min-height: 1.6em; }
 
+/* The thumbnails share the row, however many there are, and scroll past a dozen or so. */
 .thumbs {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(88px, 1fr);
   gap: var(--space-xs);
   list-style: none;
   margin: var(--space-sm) 0 0;
@@ -519,13 +526,34 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .thumbs a[aria-current="true"] { border-color: var(--accent); }
 .thumbs img {
   display: block;
-  width: 128px;
+  width: 100%;
   aspect-ratio: 16 / 10;
   object-fit: cover;
   background: var(--bg-control);
   opacity: 0.7;
 }
 .thumbs a:hover img, .thumbs a[aria-current="true"] img { opacity: 1; }
+
+/* How it runs and what it needs, one row each, in rox's marks. */
+.needs {
+  list-style: none;
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  background: var(--bg-panel);
+  border: var(--hairline) solid var(--border);
+}
+.needs li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+}
+.needs li + li { border-top: var(--hairline) solid var(--border); }
+.needs .icon { width: 18px; height: 18px; margin-top: 0.2rem; color: var(--text-secondary); }
+.needs li.good .icon { color: var(--good); }
+.needs li.warn .icon { color: var(--warn); }
+.needs strong { display: block; color: var(--text-bright); font-weight: 600; }
+.needs span { display: block; font-size: var(--step--1); color: var(--text-secondary); }
 
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: var(--step--1); }

@@ -18,6 +18,7 @@ class Config:
     forges: dict
     rox: dict
     policy: dict
+    hero: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -63,6 +64,7 @@ def load_config(root):
         forges=data["forges"],
         rox=data["rox"],
         policy=data["policy"],
+        hero=data.get("hero", {}),
     )
 
 
