@@ -183,12 +183,39 @@ def listing_page(config, listing):
         "</div>"
     )
 
-    body = f"""<p class="lead">Workspaces, renderers and plugins for <a href="{MAIN_SITE}">rox</a>.</p>
+    body = f"""{hero(config, listing)}
 {find}
-{"".join(sections)}"""
+<div class="sections">{"".join(sections)}</div>"""
 
     description = "Workspaces, renderers and plugins for rox, the music player."
     return frame(config, "", config.title, description, body)
+
+
+# Up to three previews fan out beside the words, one from each kind where there is one.
+def hero(config, listing):
+    shown, kinds_seen = [], set()
+    for summary, *_ in listing:
+        if summary.get("preview") and summary["kind"] not in kinds_seen:
+            kinds_seen.add(summary["kind"])
+            shown.append(summary["preview"])
+    for summary, *_ in listing:
+        if len(shown) == 3:
+            break
+        if summary.get("preview") and summary["preview"] not in shown:
+            shown.append(summary["preview"])
+
+    shots = "".join(f'<img src="v1/{e(preview)}" alt="" loading="lazy">' for preview in shown[:3])
+    fan = f'<div class="fan fan-{len(shown[:3])}" aria-hidden="true">{shots}</div>' if shots else ""
+
+    return f"""<section class="hero">
+<div class="hero-words">
+<h1>Add-ons</h1>
+<p class="lead">Workspaces, renderers and plugins for <a href="{MAIN_SITE}">rox</a>.</p>
+<p class="actions"><a class="button" href="{e(guide(config))}" data-opens="add">{icons.icon("package-plus")}Add yours</a>
+<a href="{MAIN_SITE}">Get rox</a></p>
+</div>
+{fan}
+</section>"""
 
 
 def section(name, mark, title, blurb, listed):
@@ -206,11 +233,9 @@ def card(summary, record, repo, report):
     picture = f'<img src="v1/{e(preview)}" alt="" loading="lazy">' if preview else '<div class="none"></div>'
     mark = loose_mark() if summary.get("sandbox") == "unconfined" else ""
 
-    detail = "".join(f'<div class="meta">{e(line)}</div>' for line in runs_words(report))
+    # What a package runs with and needs is on its page. A card only marks one outside the sandbox.
     runs_on = systems_of(summary)
-
-    if counts := counts_words(summary):
-        detail += f'<div class="meta">{e(counts)}</div>'
+    detail = f'<div class="meta">{e(counts)}</div>' if (counts := counts_words(summary)) else ""
 
     links = [
         f'<a class="install" href="{e(install_link(kind, package_id))}">{icons.icon("download")}Install</a>',
@@ -226,7 +251,7 @@ def card(summary, record, repo, report):
         f'<article class="card" id="{e(kind)}-{e(package_id)}" data-kind="{e(kind)}" data-text="{text}">'
         f'<a class="shot" href="{page}" tabindex="-1" aria-hidden="true">{picture}</a><div class="body">'
         f'<h3><a href="{page}">{e(summary["name"])}</a></h3><div class="meta">{e(byline(summary))}</div>{mark}'
-        f'<p>{e(summary["summary"])}</p>{detail}{systems_row(runs_on)}<div class="links">{"".join(links)}</div></div></article>'
+        f'<p class="tagline">{e(summary["summary"])}</p>{detail}{systems_row(runs_on)}<div class="links">{"".join(links)}</div></div></article>'
     )
 
 
@@ -298,7 +323,7 @@ def package_page(config, summary, record, repo, report, listed):
         f"<h1>{e(summary['name'])}</h1>",
         f'<p class="muted facts">{icons.kind(kind)}{e(", ".join(facts))}</p>',
         mark,
-        f'<p class="lead">{e(summary["summary"])}</p>',
+        f'<p class="tagline">{e(summary["summary"])}</p>',
         systems_row(platforms_of(summary)),
         f'<p class="tags">{tags}</p>' if tags else "",
         '<p class="actions">'
@@ -317,16 +342,33 @@ def package_page(config, summary, record, repo, report, listed):
     return frame(config, root, title, summary["summary"], "\n".join(part for part in parts if part))
 
 
+CURRENT = ' aria-current="true"'
+
+
+# The first picture shows large, with the rest as thumbnails under it. The script swaps a
+# thumbnail into the large view. Without it, a thumbnail opens its picture.
 def gallery(record, root):
-    figures = []
-    for picture in record.get("previews", []):
-        caption = picture.get("caption", "")
-        source = f'{root}v1/{e(picture["file"])}'
-        words = f"<figcaption>{e(caption)}</figcaption>" if caption else ""
-        figures.append(
-            f'<figure><a href="{source}"><img src="{source}" alt="{e(caption)}" loading="lazy"></a>{words}</figure>'
-        )
-    return f'<div class="gallery">{"".join(figures)}</div>' if figures else ""
+    pictures = [
+        (f'{root}v1/{e(picture["file"])}', e(picture.get("caption", "")))
+        for picture in record.get("previews", [])
+    ]
+    if not pictures:
+        return ""
+
+    first, caption = pictures[0]
+    stage = (
+        f'<figure class="stage"><a href="{first}"><img src="{first}" alt="{caption}"></a>'
+        f"<figcaption>{caption}</figcaption></figure>"
+    )
+    if len(pictures) == 1:
+        return f'<div class="gallery">{stage}</div>'
+
+    thumbs = "".join(
+        f'<li><a href="{source}" data-caption="{words}"{CURRENT if ix == 0 else ""}>'
+        f'<img src="{source}" alt="{words}" loading="lazy"></a></li>'
+        for ix, (source, words) in enumerate(pictures)
+    )
+    return f'<div class="gallery">{stage}<ul class="thumbs" aria-label="Pictures">{thumbs}</ul></div>'
 
 
 def about(record, summary):

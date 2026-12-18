@@ -115,6 +115,7 @@ code {
 .icon { width: 1em; height: 1em; flex: none; }
 .muted { color: var(--text-secondary); }
 .lead { font-size: var(--step-1); color: var(--text-secondary); }
+.tagline { font-size: var(--step-0); color: var(--text-secondary); }
 
 .shell {
   width: 100%;
@@ -190,7 +191,8 @@ code {
     white-space: nowrap;
   }
 }
-main { flex: 1 0 auto; padding-block: var(--space-xl) var(--space-lg); }
+/* The hero's fan and glow reach past the page's edges. */
+main { flex: 1 0 auto; padding-block: var(--space-lg); overflow-x: clip; }
 
 footer {
   margin-top: var(--space-xl);
@@ -215,9 +217,75 @@ h2 {
   align-items: center;
   gap: var(--space-xs);
   font-size: var(--step-1);
-  margin: var(--space-xl) 0 var(--space-xs);
+  margin: var(--space-lg) 0 var(--space-xs);
 }
 h2 .icon { color: var(--text-secondary); }
+
+/* ── Hero ── */
+
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: var(--space-lg);
+  padding-block: var(--space-md) var(--space-lg);
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: -20% -10% -10% 35%;
+  z-index: -1;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 18%, transparent), transparent);
+  pointer-events: none;
+}
+.hero h1 { font-size: var(--step-3); margin-bottom: var(--space-xs); }
+.hero .lead { margin-bottom: var(--space-xs); }
+.hero .lead a { color: var(--accent-text); }
+.hero .actions { margin-top: var(--space-md); }
+.hero .button { display: inline-flex; align-items: center; gap: 0.5rem; }
+
+.fan {
+  position: relative;
+  height: clamp(200px, 24vw, 290px);
+}
+.fan img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 62%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border: var(--hairline) solid var(--border);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+  transform: translate(-50%, -50%);
+}
+.fan-2 img:nth-child(1), .fan-3 img:nth-child(1) { transform: translate(-88%, -54%) rotate(-7deg); }
+.fan-2 img:nth-child(2), .fan-3 img:nth-child(3) { transform: translate(-12%, -46%) rotate(7deg); }
+.fan-3 img:nth-child(2) { z-index: 1; transform: translate(-50%, -50%) scale(1.06); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .fan img { transition: transform 0.4s ease; }
+  .fan:hover.fan-2 img:nth-child(1), .fan:hover.fan-3 img:nth-child(1) { transform: translate(-98%, -56%) rotate(-10deg); }
+  .fan:hover.fan-2 img:nth-child(2), .fan:hover.fan-3 img:nth-child(3) { transform: translate(-2%, -44%) rotate(10deg); }
+}
+
+@media (max-width: 48rem) {
+  .hero { grid-template-columns: 1fr; }
+  .fan { order: -1; height: 46vw; }
+  .fan img { width: 54%; }
+}
+
+/* ── Sections ── */
+
+.sections { display: flex; flex-wrap: wrap; column-gap: var(--space-lg); }
+.sections > section { flex: 1 1 100%; min-width: 0; }
+.sections h2 { margin-top: var(--space-md); }
+/* A section with up to three cards shares its row with the next, sized by its count, so short
+   sections don't leave the rest of the row empty. Four or more take the row. */
+.sections > section:not(:has(.card:nth-child(2))) { flex: 1 1 250px; max-width: 420px; }
+.sections > section:has(.card:nth-child(2)):not(:has(.card:nth-child(3))) { flex: 2 1 520px; max-width: 840px; }
+.sections > section:has(.card:nth-child(3)):not(:has(.card:nth-child(4))) { flex: 3 1 790px; max-width: 1260px; }
 
 .grid:empty::after { content: "Nothing listed yet."; color: var(--text-muted); }
 
@@ -343,6 +411,7 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 /* ── Cards ── */
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--space-md); margin-top: var(--space-sm); }
+.sections > section:not(:has(.card:nth-child(4))) .grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .card {
   background: var(--bg-panel);
   border: var(--hairline) solid var(--border);
@@ -359,6 +428,7 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .card h3 a { color: var(--text-bright); }
 .card h3 a:hover { color: var(--accent-text); }
 .card p { margin: 0.25rem 0; }
+.card .tagline { font-size: var(--step--1); line-height: 1.5; }
 .card .meta { font-size: var(--step--1); color: var(--text-secondary); }
 .card .links {
   margin-top: auto;
@@ -421,10 +491,41 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 }
 .button:hover { color: var(--text-on-accent); background: var(--accent-hover); border-color: var(--accent-hover); }
 
-.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--space-md); margin: var(--space-lg) 0; }
-.gallery figure { margin: 0; }
-.gallery img { width: 100%; height: auto; display: block; border: var(--hairline) solid var(--border); }
-.gallery figcaption { font-size: var(--step--1); color: var(--text-secondary); margin-top: 0.25rem; }
+.gallery { margin: var(--space-lg) 0; }
+.stage { margin: 0; }
+.stage a { display: block; }
+/* One frame for every picture, so a tall one doesn't push the page around. */
+.stage img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 64vh;
+  object-fit: contain;
+  background: var(--bg-panel);
+  border: var(--hairline) solid var(--border);
+}
+.stage figcaption { font-size: var(--step--1); color: var(--text-secondary); margin-top: var(--space-xs); min-height: 1.6em; }
+
+.thumbs {
+  display: flex;
+  gap: var(--space-xs);
+  list-style: none;
+  margin: var(--space-sm) 0 0;
+  padding: 0 0 0.25rem;
+  overflow-x: auto;
+}
+.thumbs a { display: block; border: 2px solid transparent; }
+.thumbs a:hover { border-color: var(--gridline); }
+.thumbs a[aria-current="true"] { border-color: var(--accent); }
+.thumbs img {
+  display: block;
+  width: 128px;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: var(--bg-control);
+  opacity: 0.7;
+}
+.thumbs a:hover img, .thumbs a[aria-current="true"] img { opacity: 1; }
 
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: var(--step--1); }

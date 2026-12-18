@@ -1064,7 +1064,9 @@ class Build(unittest.TestCase):
         full = listing()
 
         self.assertIn('<article class="card"', full)
-        self.assertEqual(bare, re.sub(r"<article.*?</article>", "", full, flags=re.S))
+        # The hero's fan shows the listed previews, so it goes with the cards.
+        unlisted = re.sub(r'<article.*?</article>|<div class="fan.*?</div>', "", full, flags=re.S)
+        self.assertEqual(bare, unlisted)
 
     def test_every_package_gets_a_page_and_every_link_on_the_site_lands(self):
         addons = Addons(self)

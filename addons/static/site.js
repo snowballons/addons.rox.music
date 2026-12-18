@@ -86,3 +86,34 @@
 
   if (location.hash === "#add") open();
 })();
+
+// A thumbnail shows its picture in the large view. Without this script it opens the picture.
+(function () {
+  Array.prototype.forEach.call(document.querySelectorAll(".gallery"), function (gallery) {
+    var stage = gallery.querySelector(".stage");
+    var thumbs = Array.prototype.slice.call(gallery.querySelectorAll(".thumbs a"));
+    if (!stage || thumbs.length === 0) return;
+
+    var link = stage.querySelector("a");
+    var picture = stage.querySelector("img");
+    var caption = stage.querySelector("figcaption");
+
+    thumbs.forEach(function (thumb) {
+      thumb.addEventListener("click", function (event) {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+
+        var words = thumb.getAttribute("data-caption") || "";
+        link.href = thumb.href;
+        picture.src = thumb.href;
+        picture.alt = words;
+        caption.textContent = words;
+
+        thumbs.forEach(function (other) {
+          if (other === thumb) other.setAttribute("aria-current", "true");
+          else other.removeAttribute("aria-current");
+        });
+      });
+    });
+  });
+})();
