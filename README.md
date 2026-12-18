@@ -1,6 +1,6 @@
 # rox add-ons
 
-The listing rox's Add-ons window installs from: workspaces, renderers and plugins. Authors list a release from their own repository with a pull request, and the build checks the file with rox before publishing it.
+The listing [rox](https://github.com/zealsprince/rox)'s Add-ons window installs from: workspaces, renderers and plugins. Authors list a release from their own repository with a pull request, and the build checks the file with rox before publishing it.
 
 ## Getting a package listed
 
@@ -37,4 +37,4 @@ ROX=<rox> python3 -m unittest tests.test_addons
 
 `--assets` reads releases from `<folder>/<forge>/<owner>/<repo>/<tag>/<asset>` instead of the network.
 
-[MAINTAINING.md](MAINTAINING.md) covers reviewing, the rox pin and hosting your own.
+[MAINTAINING.md](MAINTAINING.md) covers reviewing, the rox pin and hosting your own. [SCHEMA.md](SCHEMA.md) is what rox reads from a site, for building one some other way.

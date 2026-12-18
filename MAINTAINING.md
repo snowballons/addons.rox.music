@@ -84,3 +84,5 @@ In a fork:
 3. Empty `entries/` and `removed.json`, or keep what you want.
 4. Delete the `published` and `reviews` branches, or keep `published` to list the same packages.
 5. Turn on Pages for the repository, served from Actions.
+
+To serve a listing from something other than this repository, [SCHEMA.md](SCHEMA.md) has the files rox expects.
