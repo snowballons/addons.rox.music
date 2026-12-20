@@ -39,7 +39,7 @@ SYSTEMS = {"linux": "Linux", "macos": "macOS", "windows": "Windows"}
 # inline runs and nothing loads from another origin, so text that got past the
 # escaping still can't do anything.
 POLICY = (
-    "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; "
+    "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; "
     "base-uri 'none'; form-action 'none'"
 )
 
@@ -254,7 +254,6 @@ def card(summary, record, repo, report):
 
     links = [
         f'<a class="install" href="{e(install_link(kind, package_id))}">{icons.icon("download")}Install</a>',
-        f'<a href="{page}">{icons.icon("info")}Details</a>',
         *outward(record, repo),
     ]
 
@@ -287,11 +286,13 @@ def platforms_of(summary):
     return [(key.partition("-")[0], PLATFORMS.get(key, key)) for key in summary.get("platforms", [])]
 
 
-def systems_row(runs_on):
-    if not runs_on:
+def systems_row(runs_on, min_rox=None):
+    if not runs_on and not min_rox:
         return ""
 
     items = "".join(f"<li>{icons.system(system)}{e(name)}</li>" for system, name in runs_on)
+    if min_rox:
+        items += f'<li><a href="{MAIN_SITE}">{icons.logo()}rox {e(min_rox)} or newer</a></li>'
     return f'<ul class="systems" aria-label="Runs on">{items}</ul>'
 
 
@@ -339,13 +340,12 @@ def package_page(config, summary, record, repo, report, listed):
         f'<p class="muted facts">{icons.kind(kind)}{e(", ".join(facts))}</p>',
         mark,
         f'<p class="tagline">{e(summary["summary"])}</p>',
-        systems_row(platforms_of(summary)),
+        systems_row(platforms_of(summary), latest["min_rox"]),
         f'<p class="tags">{tags}</p>' if tags else "",
         '<p class="actions">'
         f'<a class="button" href="{e(install_link(kind, package_id))}">{icons.icon("download")}Install in rox</a>'
         f'<a href="{e(latest["file"])}" download>{icons.icon("file-down")}Download the file</a>'
         f'<span class="muted">{e(size(latest["bytes"]))}</span></p>',
-        f'<p class="muted">Needs rox {e(latest["min_rox"])} or newer. <a href="{MAIN_SITE}">Get rox</a></p>',
         gallery(record, root),
         about(record, summary),
         reach(report, summary, listed, root),
@@ -357,7 +357,6 @@ def package_page(config, summary, record, repo, report, listed):
     return frame(config, root, title, summary["summary"], "\n".join(part for part in parts if part))
 
 
-CURRENT = ' aria-current="true"'
 
 
 # The first picture shows large, with the rest as thumbnails under it. The script swaps a
@@ -370,20 +369,31 @@ def gallery(record, root):
     if not pictures:
         return ""
 
+    # The first picture leads at its own shape. Every picture, that one included, opens the
+    # viewer. Without the script each link opens its picture.
     first, caption = pictures[0]
     stage = (
-        f'<figure class="stage"><a href="{first}"><img src="{first}" alt="{caption}"></a>'
+        f'<figure class="stage"><a href="{first}" data-caption="{caption}"><img src="{first}" alt="{caption}"></a>'
         f"<figcaption>{caption}</figcaption></figure>"
     )
-    if len(pictures) == 1:
-        return f'<div class="gallery">{stage}</div>'
 
-    thumbs = "".join(
-        f'<li><a href="{source}" data-caption="{words}"{CURRENT if ix == 0 else ""}>'
-        f'<img src="{source}" alt="{words}" loading="lazy"></a></li>'
-        for ix, (source, words) in enumerate(pictures)
+    thumbs = ""
+    if len(pictures) > 1:
+        items = "".join(
+            f'<li><a href="{source}" data-caption="{words}"><img src="{source}" alt="{words}" loading="lazy"></a></li>'
+            for source, words in pictures
+        )
+        thumbs = f'<ul class="thumbs" aria-label="Pictures">{items}</ul>'
+
+    viewer = (
+        '<dialog class="viewer" aria-label="Pictures">'
+        f'<button type="button" class="close" aria-label="Close">{icons.icon("x")}</button>'
+        f'<button type="button" class="step prev" aria-label="Previous picture">{icons.icon("chevron-left")}</button>'
+        '<figure><img alt=""><figcaption><span class="words"></span><span class="at"></span></figcaption></figure>'
+        f'<button type="button" class="step next" aria-label="Next picture">{icons.icon("chevron-right")}</button>'
+        "</dialog>"
     )
-    return f'<div class="gallery">{stage}<ul class="thumbs" aria-label="Pictures">{thumbs}</ul></div>'
+    return f'<div class="gallery">{stage}{thumbs}{viewer}</div>'
 
 
 def about(record, summary):

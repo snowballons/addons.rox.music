@@ -87,33 +87,63 @@
   if (location.hash === "#add") open();
 })();
 
-// A thumbnail shows its picture in the large view. Without this script it opens the picture.
+// A picture opens in a viewer that fits it whole to the window, with the gallery's others a
+// step away. Without this script each link opens its picture.
 (function () {
   Array.prototype.forEach.call(document.querySelectorAll(".gallery"), function (gallery) {
-    var stage = gallery.querySelector(".stage");
-    var thumbs = Array.prototype.slice.call(gallery.querySelectorAll(".thumbs a"));
-    if (!stage || thumbs.length === 0) return;
+    var viewer = gallery.querySelector(".viewer");
+    if (!viewer || !viewer.showModal) return;
 
-    var link = stage.querySelector("a");
-    var picture = stage.querySelector("img");
-    var caption = stage.querySelector("figcaption");
+    var links = Array.prototype.slice.call(gallery.querySelectorAll(".thumbs a"));
+    var lead = gallery.querySelector(".stage a");
+    var pictures = links.length > 0 ? links : [lead];
+    var picture = viewer.querySelector("img");
+    var words = viewer.querySelector(".words");
+    var at = viewer.querySelector(".at");
+    var steps = viewer.querySelectorAll(".step");
+    var shown = 0;
 
-    thumbs.forEach(function (thumb) {
-      thumb.addEventListener("click", function (event) {
+    Array.prototype.forEach.call(steps, function (step) {
+      step.hidden = pictures.length < 2;
+    });
+
+    function show(ix) {
+      shown = (ix + pictures.length) % pictures.length;
+      var link = pictures[shown];
+      var caption = link.getAttribute("data-caption") || "";
+
+      picture.src = link.href;
+      picture.alt = caption;
+      words.textContent = caption;
+      at.textContent = pictures.length > 1 ? shown + 1 + " / " + pictures.length : "";
+    }
+
+    function opener(ix) {
+      return function (event) {
         if (event.ctrlKey || event.metaKey || event.shiftKey) return;
         event.preventDefault();
+        show(ix);
+        viewer.showModal();
+      };
+    }
 
-        var words = thumb.getAttribute("data-caption") || "";
-        link.href = thumb.href;
-        picture.src = thumb.href;
-        picture.alt = words;
-        caption.textContent = words;
+    lead.addEventListener("click", opener(0));
+    links.forEach(function (link, ix) {
+      link.addEventListener("click", opener(ix));
+    });
 
-        thumbs.forEach(function (other) {
-          if (other === thumb) other.setAttribute("aria-current", "true");
-          else other.removeAttribute("aria-current");
-        });
-      });
+    viewer.querySelector(".prev").addEventListener("click", function () { show(shown - 1); });
+    viewer.querySelector(".next").addEventListener("click", function () { show(shown + 1); });
+    viewer.querySelector(".close").addEventListener("click", function () { viewer.close(); });
+
+    viewer.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowLeft") show(shown - 1);
+      else if (event.key === "ArrowRight") show(shown + 1);
+    });
+
+    // A click anywhere but the picture and the buttons closes it.
+    viewer.addEventListener("click", function (event) {
+      if (event.target === viewer || event.target.tagName === "FIGURE") viewer.close();
     });
   });
 })();
