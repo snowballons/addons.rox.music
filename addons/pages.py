@@ -303,6 +303,12 @@ def outward(record, repo):
     return out
 
 
+def repo_mark(repo):
+    if not repo.startswith("https://github.com/"):
+        return ""
+    return f'<a class="repo" href="{e(repo)}" aria-label="Source on GitHub" title="Source on GitHub">{icons.github()}</a>'
+
+
 def byline(summary):
     line = summary["latest"]["version"]
     if summary.get("author"):
@@ -345,12 +351,12 @@ def package_page(config, summary, record, repo, report, listed):
         '<p class="actions">'
         f'<a class="button" href="{e(install_link(kind, package_id))}">{icons.icon("download")}Install in rox</a>'
         f'<a href="{e(latest["file"])}" download>{icons.icon("file-down")}Download the file</a>'
-        f'<span class="muted">{e(size(latest["bytes"]))}</span></p>',
+        f'<span class="muted">{e(size(latest["bytes"]))}</span>{repo_mark(repo)}</p>',
         gallery(record, root),
         about(record, summary),
         reach(report, summary, listed, root),
-        versions(record),
-        links(record, repo),
+        versions(record, repo),
+        homepage(record),
     ]
 
     title = f"{summary['name']} - {config.title}"
@@ -463,7 +469,7 @@ def reach(report, summary, listed, root):
     return f'<section><h2>What it needs</h2><ul class="needs">{"".join(items)}</ul></section>'
 
 
-def versions(record):
+def versions(record, repo):
     rows = []
     for version in record["versions"]:
         notes = e(version.get("notes", ""))
@@ -474,11 +480,14 @@ def versions(record):
             f'<tr class="sum"><td colspan="5"><code>sha256 {e(version["sha256"])}</code></td></tr>'
         )
     head = "<tr><th>Version</th><th>Published</th><th>Size</th><th>Needs rox</th><th>Notes</th></tr>"
-    return f'<section><h2>Versions</h2><div class="scroll"><table>{head}{"".join(rows)}</table></div></section>'
+    source = f'<a class="source" href="{e(repo)}">{icons.source(repo)}Source</a>'
+    return f'<section><div class="section-head"><h2>Versions</h2>{source}</div><div class="scroll"><table>{head}{"".join(rows)}</table></div></section>'
 
 
-def links(record, repo):
-    return f'<p class="links">{"".join(outward(record, repo))}</p>'
+def homepage(record):
+    if not record.get("homepage"):
+        return ""
+    return f'<p class="links"><a href="{e(record["homepage"])}">{icons.icon("globe")}Homepage</a></p>'
 
 
 def size(count):

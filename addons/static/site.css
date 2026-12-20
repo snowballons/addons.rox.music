@@ -260,6 +260,12 @@ h2 {
   margin: var(--space-xl) 0 var(--space-xs);
 }
 h2 .icon { width: 0.8em; height: 0.8em; color: var(--accent-text); }
+/* A heading with a link at its far end, the link on the heading's line. */
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); margin: var(--space-xl) 0 var(--space-xs); }
+.section-head h2 { margin: 0; }
+.section-head .source { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--text-secondary); }
+.section-head .source:hover { color: var(--text-bright); }
+.section-head .source .icon { width: 20px; height: 20px; }
 
 /* ── Hero ── */
 
@@ -560,6 +566,9 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
   border-radius: var(--control-radius);
 }
 .button:hover { color: var(--text-on-accent); background: var(--accent-hover); border-color: var(--accent-hover); }
+.actions .repo { margin-left: auto; padding: 0.35rem; color: var(--text-secondary); border-radius: var(--control-radius); }
+.actions .repo:hover { color: var(--text-bright); background: var(--bg-control); }
+.actions .repo .icon { width: 26px; height: 26px; }
 
 .gallery { margin: var(--space-lg) 0; }
 .stage { margin: 0; }
