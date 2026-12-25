@@ -76,6 +76,9 @@ def build_site(config, entries, store, out):
             platforms = platforms_of(report) or sorted(entry.data.get("platforms", []))
             if platforms:
                 summary["platforms"] = platforms
+            unstable = {key: note for key, note in sorted(entry.data.get("unstable", {}).items()) if key in platforms}
+            if unstable:
+                summary["unstable"] = unstable
         index.append(summary)
 
         record = {

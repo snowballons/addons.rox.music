@@ -139,6 +139,8 @@ def load_entry(path, kind, schema):
 
     if "platforms" in data and not kinds.of(data["kind"]).runs:
         return None, [f"{rel}: platforms is for a renderer or a plugin, and a {data['kind']} opens on every platform; take it out"]
+    if "unstable" in data and not kinds.of(data["kind"]).runs:
+        return None, [f"{rel}: unstable is for a renderer or a plugin, and a {data['kind']} has no platforms to name; take it out"]
 
     # The schema allows . and .., and each part becomes a folder name under --assets.
     named = [data["source"]] + ([data["moved_from"]] if "moved_from" in data else [])

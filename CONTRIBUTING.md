@@ -37,6 +37,7 @@ The author, licence, description, website, version and previews all come from yo
 | `tags` | optional | Up to 8 lowercase words |
 | `homepage` | optional | An https link, if it isn't the website in your package |
 | `platforms` | scripts only | Which systems a script renderer or plugin runs on: `linux-x86_64`, `macos-aarch64`, `windows-x86_64`. Native ones are read from their builds |
+| `unstable` | optional | For a renderer or plugin that runs on a system but doesn't work well there yet: the platform, and a line of up to 140 characters saying what goes wrong. `{ "windows-x86_64": "The window flickers while it's moved." }`. The listing and rox show it, and it can still be installed |
 
 A version can also have `notes`, which is plain text up to 1000 characters, and `min_rox`, the oldest rox it runs on.
 

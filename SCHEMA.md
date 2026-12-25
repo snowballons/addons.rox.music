@@ -94,8 +94,11 @@ These fields describe where a package comes from and how it runs. rox reads each
 | `asks` | Beside `sandboxed`: `network` (true or false), `hosts` (plain hosts, only with `network`), `read` (folder names) | Treated as unknown |
 | `programs` | Program names the package runs, no paths | Left out |
 | `platforms` | `<os>-<arch>` keys like `linux-x86_64`, `macos-aarch64` or `windows-x86_64` | No build anywhere |
+| `unstable` | Platform keys, each with a line of plain text up to 140 characters: `{ "windows-x86_64": "The window flickers while it's moved." }` | Left out |
 
 An entry with no `platforms` runs everywhere, which is right for a workspace. A renderer or plugin with a native build should list the platforms it has, so rox can say "No build for" before anyone downloads it.
+
+`unstable` names the platforms a package runs on but doesn't work well on. Someone on one of them sees the line before installing, and can still install it. rox reads it from 2.2.0 on, and an older one ignores it.
 
 ## A package's record
 

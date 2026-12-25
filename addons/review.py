@@ -99,6 +99,8 @@ def facts(config, change, added):
             rows.append(("Builds", builds_words(added.platforms)))
         elif entry.data.get("platforms"):
             rows.append(("Platforms", f"{joined(sorted(entry.data['platforms']))}: what the entry says, not tried here"))
+        for key, note in sorted(entry.data.get("unstable", {}).items()):
+            rows.append((f"Unstable on {key}", cell(note)))
     else:
         shaders = report.get("shaders", [])
         rows += [

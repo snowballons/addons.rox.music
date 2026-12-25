@@ -247,8 +247,10 @@ def card(summary, record, repo, report):
     preview = summary.get("preview")
     picture = f'<img src="v1/{e(preview)}" alt="" loading="lazy">' if preview else '<div class="none"></div>'
     mark = loose_mark() if summary.get("sandbox") == "unconfined" else ""
+    mark += unstable_mark(summary)
 
-    # What a package runs with and needs is on its page. A card only marks one outside the sandbox.
+    # What a package runs with and needs is on its page. A card only marks one outside the sandbox
+    # or unstable somewhere.
     runs_on = systems_of(summary)
     detail = f'<div class="meta">{e(counts)}</div>' if (counts := counts_words(summary)) else ""
 
@@ -274,6 +276,23 @@ MARK = "Runs outside the sandbox, with your permissions"
 
 def loose_mark():
     return f'<span class="mark">{icons.icon("shield-off")}{MARK}</span>'
+
+
+def unstable_mark(summary):
+    systems = dict.fromkeys(key.partition("-")[0] for key in summary.get("unstable", {}))
+    if not systems:
+        return ""
+
+    names = " and ".join(SYSTEMS.get(system, system) for system in systems)
+    return f'<span class="mark">{icons.icon("triangle-alert")}Unstable on {e(names)}</span>'
+
+
+def unstable_notes(summary):
+    rows = "".join(
+        f'<li>{icons.icon("triangle-alert")}<span><strong>Unstable on {e(PLATFORMS.get(key, key))}.</strong> {e(note)}</span></li>'
+        for key, note in summary.get("unstable", {}).items()
+    )
+    return f'<ul class="unstable">{rows}</ul>' if rows else ""
 
 
 # A card names each system once, whatever its processors. The package's page names those too.
@@ -347,6 +366,7 @@ def package_page(config, summary, record, repo, report, listed):
         mark,
         f'<p class="tagline">{e(summary["summary"])}</p>',
         systems_row(platforms_of(summary), latest["min_rox"]),
+        unstable_notes(summary),
         f'<p class="tags">{tags}</p>' if tags else "",
         '<p class="actions">'
         f'<a class="button" href="{e(install_link(kind, package_id))}">{icons.icon("download")}Install in rox</a>'

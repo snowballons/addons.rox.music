@@ -544,6 +544,11 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 
 /* ── A package's page ── */
 
+.unstable { list-style: none; margin: var(--space-sm) 0; padding: 0; font-size: var(--step--1); line-height: 1.5; }
+.unstable li { display: flex; gap: 0.5rem; }
+.unstable .icon { flex: none; margin-top: 0.25em; color: var(--warn); }
+.unstable strong { color: var(--warn); font-weight: 600; }
+
 .crumb { font: 500 0.75rem / 1.4 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); margin-bottom: var(--space-sm); }
 .facts { display: flex; align-items: center; gap: 0.5rem; font: 500 0.8rem / 1.5 var(--font-mono); letter-spacing: 0.02em; }
 .facts .icon { color: var(--accent-text); }

@@ -188,6 +188,8 @@ def plan_entry(context, entry, recheck):
     newest_report = change.new[0].report if change.new else change.previous
     if newest_report and (why := platforms_problem(entry, newest_report)):
         say(why)
+    if newest_report and (why := unstable_problem(entry, newest_report)):
+        say(why)
 
     # Each published version is a download, so only an entry this change touches is looked at again.
     touched = bool(new) or bool(change.moved_from) or change.allow_set
@@ -335,6 +337,18 @@ def platforms_problem(entry, report):
         return "its platforms come from the native builds in the package; take platforms out"
     if not native_builds and not given:
         return "it's a script, so its entry has to say what it runs on: set platforms to the ones you tried it on"
+    return None
+
+
+def unstable_problem(entry, report):
+    if not kinds.runs(report):
+        return None
+
+    builds = (report.get("entry") or {}).get("native")
+    runs_on = builds if isinstance(builds, dict) else entry.data.get("platforms", [])
+    missing = sorted(set(entry.data.get("unstable", {})) - set(runs_on))
+    if missing:
+        return f"unstable names {', '.join(missing)}, which it has no build for; take that out"
     return None
 
 

@@ -485,6 +485,13 @@ class Platforms(unittest.TestCase):
         self.assertIn("take platforms out", plan.platforms_problem(said, self.native))
         self.assertIsNone(plan.platforms_problem(silent, {"format": "roxw"}))
 
+    def test_unstable_names_only_what_it_runs_on(self):
+        note = {"windows-x86_64": "It flickers."}
+        self.assertIsNone(plan.unstable_problem(self.entry(), self.native))
+        self.assertIn("windows-x86_64", plan.unstable_problem(self.entry(unstable=note), self.native))
+        self.assertIsNone(plan.unstable_problem(self.entry(unstable={"linux-x86_64": "Slow."}), self.native))
+        self.assertIsNone(plan.unstable_problem(self.entry(platforms=["windows-x86_64"], unstable=note), self.script))
+
     def test_a_card_names_a_system_once_and_the_page_names_each_build(self):
         summary = {"platforms": ["linux-aarch64", "linux-x86_64", "macos-aarch64"]}
         self.assertEqual(pages.systems_of(summary), [("linux", "Linux"), ("macos", "macOS")])
@@ -1394,6 +1401,25 @@ class Build(unittest.TestCase):
         self.assertIn("what the entry says, not tried here", addons.review)
         self.assertEqual(addons.run("site")[0], 0)
         self.assertEqual(addons.index()["packages"][0]["platforms"], ["linux-x86_64", "windows-x86_64"])
+
+    def test_an_unstable_platform_says_why(self):
+        addons = Addons(self)
+        addons.entry("fixture-bars", platforms=["windows-x86_64", "linux-x86_64"],
+                     unstable={"windows-x86_64": "Bars <flicker>."})
+
+        code, err = addons.run("publish")
+        self.assertEqual(code, 0, err)
+        self.assertIn("Unstable on windows-x86_64", addons.review)
+        self.assertEqual(addons.run("site")[0], 0)
+
+        package = addons.index()["packages"][0]
+        self.assertEqual(package["platforms"], ["linux-x86_64", "windows-x86_64"])
+        self.assertEqual(package["unstable"], {"windows-x86_64": "Bars <flicker>."})
+
+        folder = addons.dir / "_site"
+        self.assertIn("Unstable on Windows</span>", (folder / "index.html").read_text())
+        page = (folder / pages.package_path("renderer", package["id"]) / "index.html").read_text()
+        self.assertIn("Bars &lt;flicker&gt;.", page)
 
     def test_a_script_whose_entry_names_no_platforms_is_refused(self):
         addons = Addons(self)
