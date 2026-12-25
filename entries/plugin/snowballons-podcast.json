@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schema/entry.schema.json",
+  "id": "snowballons-podcast",
+  "kind": "plugin",
+  "name": "Podcasts",
+  "summary": "Discover, subscribe to, sync, and stream podcasts via Apple Directory and publisher RSS feeds.",
+  "tags": ["podcast", "rss", "audio"],
+  "source": "github:snowballons/rox-packs",
+  "homepage": "https://github.com/snowballons/rox-packs",
+  "versions": [
+    {
+      "tag": "v2.0.1",
+      "asset": "snowballons-podcast.roxp",
+      "notes": "First listed release."
+    }
+  ]
+}
