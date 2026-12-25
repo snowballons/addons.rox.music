@@ -16,6 +16,23 @@
           "version": "0.1.0"
         }
       ]
+    },
+    "plugin/snowballons-podcast": {
+      "allow_unconfined": false,
+      "kind": "plugin",
+      "source": "github:snowballons/rox-packs",
+      "versions": [
+        {
+          "asset": "snowballons-podcast.roxp",
+          "bytes": 17038011,
+          "file": "snowballons-podcast-2.0.1-be4e4a6c199b.roxp",
+          "min_rox": "2.0.0",
+          "published": "2026-12-25T13:42:39Z",
+          "sha256": "be4e4a6c199b644ae5cf28cb0fc97697e7f9265e2f43784638c455582b1d0984",
+          "tag": "v2.0.1",
+          "version": "2.0.1"
+        }
+      ]
     }
   }
 }

@@ -1,0 +1,203 @@
+{
+  "ok": true,
+  "file": "snowballons-podcast.roxp",
+  "format": "roxp",
+  "bytes": 17038011,
+  "sha256": "be4e4a6c199b644ae5cf28cb0fc97697e7f9265e2f43784638c455582b1d0984",
+  "unpacked_bytes": 38542750,
+  "entries": 8,
+  "kind": "plugin",
+  "id": "snowballons-podcast",
+  "name": "Podcasts",
+  "author": "snowballons",
+  "version": "2.0.1",
+  "license": "AGPL-3.0-only",
+  "website": "https://rox.music/",
+  "description": "Discover, subscribe to, sync, and stream podcasts via Apple Directory and publisher RSS feeds.",
+  "previews": [],
+  "previews_skipped": [],
+  "requires": [],
+  "api": 1,
+  "entry": {
+    "native": {
+      "linux-aarch64": "bin/podcast-linux-aarch64",
+      "linux-x86_64": "bin/podcast",
+      "macos-aarch64": "bin/podcast-macos-aarch64",
+      "macos-x86_64": "bin/podcast-macos-x86_64",
+      "windows-x86_64": "bin/podcast.exe"
+    }
+  },
+  "here": {
+    "runs": true
+  },
+  "programs": [],
+  "sandbox": "sandboxed network",
+  "sandboxed": true,
+  "grants": [
+    "network"
+  ],
+  "asks": [
+    "network"
+  ],
+  "folders": [],
+  "network": "any",
+  "picked_folders": [],
+  "card": {
+    "title": "Switch on \"Podcasts\"?",
+    "kind": "Plugin: Source",
+    "byline": "by snowballons, version 2.0.1",
+    "purpose": null,
+    "changed": [],
+    "description": "Discover, subscribe to, sync, and stream podcasts via Apple Directory and publisher RSS feeds.",
+    "previews": [],
+    "runs": {
+      "tone": "caution",
+      "lines": [
+        "Sandboxed: it can't read your files. It can reach any computer on the network.",
+        "It can keep files in a data folder of its own."
+      ],
+      "asks": {
+        "heading": "It asks for",
+        "rows": [
+          {
+            "text": "The network",
+            "note": "Any computer, on the internet, your local network or this one. Your desktop and its session bus stay out of reach.",
+            "detail": null,
+            "sends": "What it could send to any computer: what you enter in its settings on the Plugins page; what you open, search for, play and keep in Podcasts; the artist and title of songs not in your library that rox looks for in Podcasts; what you fill in when you run the menu items it adds; the paths of its own folders, which can show your user name."
+          }
+        ]
+      },
+      "gaps": null
+    },
+    "sections": [
+      {
+        "heading": "What it adds to rox",
+        "rows": [
+          {
+            "text": "A source to browse and play",
+            "note": "Podcasts: rox browses, searches, syncs and plays it through the plugin.",
+            "detail": null,
+            "sends": null
+          },
+          {
+            "text": "Lyrics for its tracks",
+            "note": "rox only asks for them once you switch them on.",
+            "detail": null,
+            "sends": null
+          },
+          {
+            "text": "Items in rox's menus",
+            "note": "Subscribe, Unsubscribe, Add Podcast by RSS URL, Download, Remove Download, Refresh All Podcasts, Import OPML, Export OPML",
+            "detail": null,
+            "sends": null
+          }
+        ]
+      }
+    ]
+  },
+  "card_text": "Switch on \"Podcasts\"?\nPlugin: Source\nby snowballons, version 2.0.1\n\nThe author's description\n> Discover, subscribe to, sync, and stream podcasts via Apple Directory and publisher RSS feeds.\n\nSandboxed: it can't read your files. It can reach any computer on the network.\nIt can keep files in a data folder of its own.\nIt asks for\n- The network\n  Any computer, on the internet, your local network or this one. Your desktop and its session bus stay out of reach.\n  What it could send to any computer: what you enter in its settings on the Plugins page; what you open, search for, play and keep in Podcasts; the artist and title of songs not in your library that rox looks for in Podcasts; what you fill in when you run the menu items it adds; the paths of its own folders, which can show your user name.\n\nWhat it adds to rox\n- A source to browse and play\n  Podcasts: rox browses, searches, syncs and plays it through the plugin.\n- Lyrics for its tracks\n  rox only asks for them once you switch them on.\n- Items in rox's menus\n  Subscribe, Unsubscribe, Add Podcast by RSS URL, Download, Remove Download, Refresh All Podcasts, Import OPML, Export OPML",
+  "update": false,
+  "languages": [],
+  "strings": [
+    {
+      "at": "config.country.title",
+      "plain": "Top Charts Country",
+      "translations": {}
+    },
+    {
+      "at": "config.country.description",
+      "plain": "Two-letter ISO country code (e.g. us, gb, de, fr)",
+      "translations": {}
+    },
+    {
+      "at": "config.max_episodes.title",
+      "plain": "Max Episodes per Feed",
+      "translations": {}
+    },
+    {
+      "at": "config.max_episodes.description",
+      "plain": "Cap parsing at the newest N episodes",
+      "translations": {}
+    },
+    {
+      "at": "config.include_trailers.title",
+      "plain": "Include Trailers",
+      "translations": {}
+    },
+    {
+      "at": "config.include_trailers.description",
+      "plain": "Show trailer episodes in show listings",
+      "translations": {}
+    },
+    {
+      "at": "config.download_dir.title",
+      "plain": "Download Folder",
+      "translations": {}
+    },
+    {
+      "at": "config.download_dir.description",
+      "plain": "Folder for downloaded episodes. Leave empty to use the plugin data folder. Files stay on disk until Remove Download.",
+      "translations": {}
+    },
+    {
+      "at": "actions.subscribe.label",
+      "plain": "Subscribe",
+      "translations": {}
+    },
+    {
+      "at": "actions.unsubscribe.label",
+      "plain": "Unsubscribe",
+      "translations": {}
+    },
+    {
+      "at": "actions.add_feed.label",
+      "plain": "Add Podcast by RSS URL",
+      "translations": {}
+    },
+    {
+      "at": "actions.add_feed.params.url.title",
+      "plain": "RSS Feed URL",
+      "translations": {}
+    },
+    {
+      "at": "actions.add_feed.params.url.description",
+      "plain": "Direct HTTP/HTTPS link to podcast RSS feed",
+      "translations": {}
+    },
+    {
+      "at": "actions.download.label",
+      "plain": "Download",
+      "translations": {}
+    },
+    {
+      "at": "actions.remove_download.label",
+      "plain": "Remove Download",
+      "translations": {}
+    },
+    {
+      "at": "actions.refresh_all.label",
+      "plain": "Refresh All Podcasts",
+      "translations": {}
+    },
+    {
+      "at": "actions.import_opml.label",
+      "plain": "Import OPML",
+      "translations": {}
+    },
+    {
+      "at": "actions.import_opml.params.url.title",
+      "plain": "OPML URL or Path",
+      "translations": {}
+    },
+    {
+      "at": "actions.import_opml.params.url.description",
+      "plain": "Link or local path to an OPML file",
+      "translations": {}
+    },
+    {
+      "at": "actions.export_opml.label",
+      "plain": "Export OPML",
+      "translations": {}
+    }
+  ]
+}
