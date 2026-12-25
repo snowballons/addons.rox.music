@@ -1,0 +1,15 @@
+{
+  "head": "119b7aa1ad17c7bc4fb9ad303840134cf6a2ad4d",
+  "pr": 2,
+  "versions": [
+    {
+      "asset": "snowballons-http-playlists.roxp",
+      "bytes": 10957501,
+      "id": "snowballons-http-playlists",
+      "kind": "plugin",
+      "sha256": "54c92173030c111f4f2697d35393870a3310333385ede15fa194d24f0cc838a8",
+      "source": "github:snowballons/rox-packs",
+      "tag": "http-playlists-v0.1.0"
+    }
+  ]
+}
