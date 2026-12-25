@@ -1,0 +1,152 @@
+{
+  "ok": true,
+  "file": "snowballons-http-playlists.roxp",
+  "format": "roxp",
+  "bytes": 10957501,
+  "sha256": "54c92173030c111f4f2697d35393870a3310333385ede15fa194d24f0cc838a8",
+  "unpacked_bytes": 26190635,
+  "entries": 8,
+  "kind": "plugin",
+  "id": "snowballons-http-playlists",
+  "name": "HTTP & Playlists",
+  "author": "snowballons",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "website": "https://rox.music/",
+  "description": "Play direct HTTP/HTTPS audio files, M3U playlists, and local M3U playlists.",
+  "previews": [],
+  "previews_skipped": [],
+  "requires": [],
+  "api": 1,
+  "entry": {
+    "native": {
+      "linux-aarch64": "bin/http-playlists-linux-aarch64",
+      "linux-x86_64": "bin/http-playlists",
+      "macos-aarch64": "bin/http-playlists-macos-aarch64",
+      "macos-x86_64": "bin/http-playlists-macos-x86_64",
+      "windows-x86_64": "bin/http-playlists.exe"
+    }
+  },
+  "here": {
+    "runs": true
+  },
+  "programs": [],
+  "sandbox": "sandboxed network pick:playlist_folder",
+  "sandboxed": true,
+  "grants": [
+    "network",
+    "picked-folder"
+  ],
+  "asks": [
+    "network",
+    "picked-folder"
+  ],
+  "folders": [],
+  "network": "any",
+  "picked_folders": [
+    "playlist_folder"
+  ],
+  "card": {
+    "title": "Switch on \"HTTP & Playlists\"?",
+    "kind": "Plugin: Source",
+    "byline": "by snowballons, version 0.1.0",
+    "purpose": null,
+    "changed": [],
+    "description": "Play direct HTTP/HTTPS audio files, M3U playlists, and local M3U playlists.",
+    "previews": [],
+    "runs": {
+      "tone": "caution",
+      "lines": [
+        "Sandboxed: it reads only the folders listed below. It can reach any computer on the network.",
+        "It can keep files in a data folder of its own."
+      ],
+      "asks": {
+        "heading": "It asks for",
+        "rows": [
+          {
+            "text": "The network",
+            "note": "Any computer, on the internet, your local network or this one. Your desktop and its session bus stay out of reach.",
+            "detail": null,
+            "sends": "What it could send to any computer: what's in the folder you choose in its settings; what you enter in its settings on the Plugins page; what you open, search for, play and keep in HTTP & Playlists; the artist and title of songs not in your library that rox looks for in HTTP & Playlists; what you fill in when you run the menu items it adds; the paths of its own folders, which can show your user name."
+          },
+          {
+            "text": "A folder you choose in its settings",
+            "note": "Playlist Folder. Read only: it can't change the folder. Choosing another one on the Plugins page restarts it with that one.",
+            "detail": null,
+            "sends": null
+          }
+        ]
+      },
+      "gaps": null
+    },
+    "sections": [
+      {
+        "heading": "What it adds to rox",
+        "rows": [
+          {
+            "text": "A source to browse and play",
+            "note": "HTTP & Playlists: rox browses, searches, syncs and plays it through the plugin.",
+            "detail": null,
+            "sends": null
+          },
+          {
+            "text": "Items in rox's menus",
+            "note": "Add URL or Playlist, Add Local Playlist, Remove",
+            "detail": null,
+            "sends": null
+          }
+        ]
+      }
+    ]
+  },
+  "card_text": "Switch on \"HTTP & Playlists\"?\nPlugin: Source\nby snowballons, version 0.1.0\n\nThe author's description\n> Play direct HTTP/HTTPS audio files, M3U playlists, and local M3U playlists.\n\nSandboxed: it reads only the folders listed below. It can reach any computer on the network.\nIt can keep files in a data folder of its own.\nIt asks for\n- The network\n  Any computer, on the internet, your local network or this one. Your desktop and its session bus stay out of reach.\n  What it could send to any computer: what's in the folder you choose in its settings; what you enter in its settings on the Plugins page; what you open, search for, play and keep in HTTP & Playlists; the artist and title of songs not in your library that rox looks for in HTTP & Playlists; what you fill in when you run the menu items it adds; the paths of its own folders, which can show your user name.\n- A folder you choose in its settings\n  Playlist Folder. Read only: it can't change the folder. Choosing another one on the Plugins page restarts it with that one.\n\nWhat it adds to rox\n- A source to browse and play\n  HTTP & Playlists: rox browses, searches, syncs and plays it through the plugin.\n- Items in rox's menus\n  Add URL or Playlist, Add Local Playlist, Remove",
+  "update": false,
+  "languages": [],
+  "strings": [
+    {
+      "at": "config.user_agent.title",
+      "plain": "User Agent",
+      "translations": {}
+    },
+    {
+      "at": "config.user_agent.description",
+      "plain": "HTTP User-Agent header sent for playlist and audio requests.",
+      "translations": {}
+    },
+    {
+      "at": "actions.add_source.label",
+      "plain": "Add URL or Playlist",
+      "translations": {}
+    },
+    {
+      "at": "actions.add_source.params.url.title",
+      "plain": "URL",
+      "translations": {}
+    },
+    {
+      "at": "actions.add_source.params.url.description",
+      "plain": "Direct HTTP/HTTPS audio link or M3U playlist link",
+      "translations": {}
+    },
+    {
+      "at": "actions.add_local_playlist.label",
+      "plain": "Add Local Playlist",
+      "translations": {}
+    },
+    {
+      "at": "actions.add_local_playlist.params.file.title",
+      "plain": "Playlist file",
+      "translations": {}
+    },
+    {
+      "at": "actions.add_local_playlist.params.file.description",
+      "plain": "M3U file in the Playlist Folder",
+      "translations": {}
+    },
+    {
+      "at": "actions.remove.label",
+      "plain": "Remove",
+      "translations": {}
+    }
+  ]
+}

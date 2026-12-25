@@ -1,3 +1,21 @@
 {
-  "packages": {}
+  "packages": {
+    "plugin/snowballons-http-playlists": {
+      "allow_unconfined": false,
+      "kind": "plugin",
+      "source": "github:snowballons/rox-packs",
+      "versions": [
+        {
+          "asset": "snowballons-http-playlists.roxp",
+          "bytes": 10957501,
+          "file": "snowballons-http-playlists-0.1.0-54c92173030c.roxp",
+          "min_rox": "2.0.0",
+          "published": "2026-12-25T13:41:42Z",
+          "sha256": "54c92173030c111f4f2697d35393870a3310333385ede15fa194d24f0cc838a8",
+          "tag": "http-playlists-v0.1.0",
+          "version": "0.1.0"
+        }
+      ]
+    }
+  }
 }
