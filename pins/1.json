@@ -1,0 +1,15 @@
+{
+  "head": "352e55b1d111717358e8daf8dccf6440f3799a3c",
+  "pr": 1,
+  "versions": [
+    {
+      "asset": "snowballons-podcast.roxp",
+      "bytes": 17038011,
+      "id": "snowballons-podcast",
+      "kind": "plugin",
+      "sha256": "be4e4a6c199b644ae5cf28cb0fc97697e7f9265e2f43784638c455582b1d0984",
+      "source": "github:snowballons/rox-packs",
+      "tag": "v2.0.1"
+    }
+  ]
+}
