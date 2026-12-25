@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schema/entry.schema.json",
+  "id": "snowballons-http-playlists",
+  "kind": "plugin",
+  "name": "HTTP & Playlists",
+  "summary": "Play direct HTTP/HTTPS audio files, M3U playlists, and local M3U playlists.",
+  "tags": ["http", "m3u", "streams", "playlists"],
+  "source": "github:snowballons/rox-packs",
+  "homepage": "https://github.com/snowballons/rox-packs",
+  "versions": [
+    {
+      "tag": "http-playlists-v0.1.0",
+      "asset": "snowballons-http-playlists.roxp",
+      "notes": "First listed release."
+    }
+  ]
+}
